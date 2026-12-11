@@ -1,0 +1,39 @@
+name: Publish to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Build for /ics574-exam-lab/
+        run: GITHUB_PAGES=1 npx vite build
+      - name: Render the page and assemble the static site
+        run: |
+          (GITHUB_PAGES=1 npx vite preview > preview.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8081/ics574-exam-lab/ -o page.html && break; sleep 1; done
+          test -s page.html || (cat preview.log; exit 1)
+          rm -rf site && cp -r .vercel/output/static site
+          sed -e 's#href="/favicon.svg"#href="/ics574-exam-lab/favicon.svg"#' -e 's#"/__grok/#"/ics574-exam-lab/__grok/#g' page.html > site/index.html
+          cp site/index.html site/404.html
+          touch site/.nojekyll
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./site
+          publish_branch: gh-pages
