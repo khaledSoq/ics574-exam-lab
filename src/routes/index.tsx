@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { CityLoopExam } from "@/components/exam/cityloop";
 import { MedChainExam } from "@/components/exam/medchain";
+import { ExportBar } from "@/components/exam/export-file";
 import { PracticePaper } from "@/components/exam/paper";
 import { DatasetButton, DatasetSheet, type DataColumn, type DataRow } from "@/components/exam/ui";
 import { cityColumns, cityRows, medColumns, medRows } from "@/data/exams";
@@ -131,7 +132,7 @@ function Home() {
       </header>
 
       <p className="mt-4 text-sm text-muted">
-        Four papers, one method. CityLoop is the doctor’s paper, MedChain is the mock, and FreshCart and CareLab are new practice papers. Every Question 4 has Options A to L, one for each model in the slides. Open a hint before you write. Open the model answer when you want to mark it. Notes stay in this browser, so the link is safe to share.
+        Four papers, one method. CityLoop is the doctor’s paper, MedChain is the mock, and FreshCart and CareLab are new practice papers. Every Question 4 has Options A to L, one for each model in the slides. Open a hint before you write. Open the model answer when you want to mark it. Notes stay in this browser, so the link is safe to share. Save my answers puts all four papers in one file you can upload to Claude for a review.
       </p>
 
       <section className="mt-5 rounded-2xl border border-line bg-card p-4">
@@ -147,10 +148,14 @@ function Home() {
         </dl>
       </section>
 
+      <ExportBar />
+
       {exam === "city" && <CityLoopExam />}
       {exam === "med" && <MedChainExam />}
       {exam === "fresh" && <PracticePaper content={freshPaper} />}
       {exam === "care" && <PracticePaper content={carePaper} />}
+
+      <ExportBar />
 
       <footer className="mt-8 text-sm text-muted">
         Hints follow the scenario playbook. CityLoop answers follow the doctor’s worked paper. Every Question 4 number is computed from the table and checked independently. Report calculations to four decimal places.
@@ -188,7 +193,7 @@ function anchors(exam: Exam) {
       { label: "Aim", value: "Fewer rejected materials" },
       { label: "Main event", value: "Collection (repeats across rows)" },
       { label: "Repeating child", value: "Material code" },
-      { label: "Outcome and score", value: "Rejected, and moisture index" },
+      { label: "Outcome and score", value: "Invalid, and DelayScore" },
     ];
   }
   return [

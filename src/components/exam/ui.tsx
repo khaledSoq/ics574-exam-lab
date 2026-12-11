@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { BookOpen, ChevronDown, Eye, EyeOff, Lightbulb, X } from "lucide-react";
+import { useExporting } from "./export-context";
 
 export function Marks({ children }: { children: ReactNode }) {
   return (
@@ -23,7 +24,7 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section id={id} className="scroll-mt-52 border-t border-line py-8">
+    <section id={id} className="scroll-mt-52 border-t border-line py-8" data-x="section" data-title={`${kicker}: ${title}`} data-marks={marks}>
       <div className="mb-5 flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-pine">{kicker}</p>
@@ -48,7 +49,7 @@ export function Part({
   children: ReactNode;
 }) {
   return (
-    <article id={id} className="scroll-mt-52 rounded-2xl border border-line bg-card p-4 shadow-sm sm:p-5">
+    <article id={id} className="scroll-mt-52 rounded-2xl border border-line bg-card p-4 shadow-sm sm:p-5" data-x="part" data-title={label} data-marks={marks ?? ""}>
       <div className="mb-3 flex items-center justify-between gap-3">
         <h3 className="font-display text-lg font-semibold text-ink">{label}</h3>
         {marks ? <Marks>{marks}</Marks> : null}
@@ -59,10 +60,18 @@ export function Part({
 }
 
 export function Prompt({ children }: { children: ReactNode }) {
-  return <div className="text-base leading-relaxed text-ink">{children}</div>;
+  return (
+    <div className="text-base leading-relaxed text-ink" data-x="prompt">
+      {children}
+    </div>
+  );
 }
 
 export function Hint({ children }: { children: ReactNode }) {
+  return useExporting() ? null : <HintLive>{children}</HintLive>;
+}
+
+function HintLive({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="overflow-hidden rounded-xl border border-amber/30 bg-amber-soft">
@@ -84,6 +93,11 @@ export function Hint({ children }: { children: ReactNode }) {
 }
 
 export function Reveal({ title = "Model answer", children }: { title?: string; children: ReactNode }) {
+  if (useExporting()) return <div data-x="model">{children}</div>;
+  return <RevealLive title={title}>{children}</RevealLive>;
+}
+
+function RevealLive({ title, children }: { title: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="overflow-hidden rounded-xl border border-pine/25 bg-pine-soft/60">
@@ -136,7 +150,11 @@ export function Mono({ children }: { children: string }) {
 }
 
 export function Callout({ children }: { children: ReactNode }) {
-  return <div className="rounded-xl border border-line bg-soft px-3 py-3 text-sm leading-relaxed text-ink">{children}</div>;
+  return (
+    <div className="rounded-xl border border-line bg-soft px-3 py-3 text-sm leading-relaxed text-ink" data-x="callout">
+      {children}
+    </div>
+  );
 }
 
 export type DataColumn = { key: string; label: string };
