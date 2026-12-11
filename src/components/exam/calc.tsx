@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { cityExtra, medExtra } from "@/data/q4";
+import { cityRaw, medRaw } from "@/data/exams";
+import { optA, optB, optC, optD, optE, optF } from "@/lib/q4";
 import { OptionTabs, OptionView, type Letter, type Q4Option } from "./options";
 import { FormulaRun, Notes, num, seq, setOf, text, type FormulaStep } from "./practice";
-import { Bullet, Callout, Hint, Part, Prompt, Reveal } from "./ui";
+import { Bullet, Callout, Hint, Part, Prompt } from "./ui";
 
 function pick(list: Q4Option[], letter: Letter) {
   const found = list.find((o) => o.letter === letter);
@@ -21,6 +23,31 @@ export function PaperCalculations({ options, note }: { options: Q4Option[]; note
   );
 }
 
+/**
+ * Worked lines for the hand-built options. The engine reruns the same calculation from the
+ * table, so each box's working comes from code while the doctor's wording and answers stay as written.
+ */
+function works(option: Q4Option): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const p of option.parts) for (const s of p.steps) out[`${p.id}:${s.key}`] = s.work;
+  return out;
+}
+function pickWork(map: Record<string, string>, key: string) {
+  const hit = Object.keys(map).find((k) => k.endsWith(`:${key}`));
+  return hit ? map[hit] : undefined;
+}
+
+const cityLab = { 1: "rejected", 0: "accepted" };
+const medLab = { 1: "spoiled", 0: "accepted" };
+const cityA = works(optA({ record: "the first material record for C201", recordShort: "C201, first row (Paper)", scoreName: "MoistureIndex", yName: "Rejected", score: 8, y: 1, w: 0.4, b: -0.1, eta: 0.2, labels: cityLab }, "w"));
+const cityB = works(optB({ scoreName: "MoistureIndex", values: cityRaw.slice(0, 8).map((r) => Number(r[11])), m1: 1, m2: 5 }, "w"));
+const medA = works(optA({ record: "Obs 1", recordShort: "Obs 1 (S501, Vaccine)", scoreName: "ThermalRiskScore", yName: "Spoiled", score: 8.2, y: 1, w: 0.4, b: -0.1, eta: 0.25, labels: medLab }, "w"));
+const medC = works(optC({ record: "Obs 1", x1Desc: "BatchWeight_kg / 1000", x2Desc: "ThermalRiskScore / 10", x1: 0.18, x2: 0.82, y: 1, w1: 0.2, w2: 0.5, bh: 0.1, w3: 0.7, bo: -0.1, eta: 0.5 }, "w"));
+const medD = works(optD({ x: medRaw.map((r) => Number(r[12])), y: medRaw.map((r) => Number(r[11])), xName: "ThermalRiskScore", yName: "BatchWeight_kg", x0: 5, obs: 1 }, "w"));
+const medE = works(optE({ rows: medRaw, yIdx: 13, yName: "Spoiled", features: [["DrugCategory", 10], ["FleetType", 8]] }, "w"));
+const medF = works(optF({ x1Desc: "BatchWeight_kg / 1000", x2Desc: "ThermalRiskScore / 10", pos: "Spoiled", neg: "Accepted", w: [1.2, 4.5], b: -2.8, obs: [{ n: 3, x1: 0.41, x2: 0.65, y: 1 }, { n: 7, x1: 0.33, x2: 0.48, y: -1 }] }, "w"));
+const join = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(". ");
+
 const logisticEq = {
   z: "z = w·x + b",
   p: "p = 1 / [1 + e^(−(w·x + b))]",
@@ -33,6 +60,7 @@ function epochSteps(
   prefix: string,
   rows: { z: string; p: string; d: string; w: string; b: string }[],
   startAt: number,
+  workMap: Record<string, string>,
 ): FormulaStep[] {
   return rows.flatMap((row, index) => {
     const n = startAt + index;
@@ -42,6 +70,7 @@ function epochSteps(
       group,
       eq: logisticEq[key],
       expect: num(row[key]),
+      work: pickWork(workMap, `e${n}-${key}`),
     }));
   });
 }
@@ -50,28 +79,32 @@ function distanceSteps(
   prefix: string,
   iteration: number,
   rows: { obs: string; xi: string; d1: string; d2: string; cluster: string; left: string; right: string }[],
+  c1: string,
+  c2: string,
 ): FormulaStep[] {
   return rows.flatMap((row) => {
     const group = `Iteration ${iteration} · Obs ${row.obs} · x = ${row.xi}`;
+    const tie = Number(row.d1) === Number(row.d2);
     return [
-      { key: `${prefix}-i${iteration}-o${row.obs}-d1`, group, eq: row.left, expect: num(row.d1) },
-      { key: `${prefix}-i${iteration}-o${row.obs}-d2`, group, eq: row.right, expect: num(row.d2) },
+      { key: `${prefix}-i${iteration}-o${row.obs}-d1`, group, eq: row.left, expect: num(row.d1), work: `|${row.xi} − ${c1}| = ${row.d1}` },
+      { key: `${prefix}-i${iteration}-o${row.obs}-d2`, group, eq: row.right, expect: num(row.d2), work: `|${row.xi} − ${c2}| = ${row.d2}` },
       {
         key: `${prefix}-i${iteration}-o${row.obs}-c`,
         group,
         eq: "Assign to the nearer centre. If the distances tie, use cluster 1.",
         expect: num(row.cluster),
         placeholder: "1 or 2",
+        work: tie ? `Both distances are ${row.d1}, a tie, so cluster 1` : `${row.d1} vs ${row.d2}: the nearer centre is cluster ${row.cluster}`,
       },
     ];
   });
 }
 
-function centreSteps(prefix: string, iteration: number, u1: string, u2: string): FormulaStep[] {
+function centreSteps(prefix: string, iteration: number, u1: string, u2: string, w1: string, w2: string): FormulaStep[] {
   const group = `Iteration ${iteration} · new centres`;
   return [
-    { key: `${prefix}-i${iteration}-u1`, group, eq: "μ1 = (sum of values in cluster 1) / (count in cluster 1)", expect: num(u1) },
-    { key: `${prefix}-i${iteration}-u2`, group, eq: "μ2 = (sum of values in cluster 2) / (count in cluster 2)", expect: num(u2) },
+    { key: `${prefix}-i${iteration}-u1`, group, eq: "μ1 = (sum of values in cluster 1) / (count in cluster 1)", expect: num(u1), work: w1 },
+    { key: `${prefix}-i${iteration}-u2`, group, eq: "μ2 = (sum of values in cluster 2) / (count in cluster 2)", expect: num(u2), work: w2 },
   ];
 }
 
@@ -84,6 +117,7 @@ function membershipSteps(prefix: string, iteration: number, c1: string, c2: stri
       eq: "Cluster 1 observation numbers. A tie goes to cluster 1.",
       expect: setOf(c1),
       placeholder: "2, 3, 4",
+      work: pickWork(cityB, `i${iteration}-c1`),
     },
     {
       key: `${prefix}-i${iteration}-c2`,
@@ -91,9 +125,10 @@ function membershipSteps(prefix: string, iteration: number, c1: string, c2: stri
       eq: "Cluster 2 observation numbers",
       expect: setOf(c2),
       placeholder: "1, 5, 6",
+      work: pickWork(cityB, `i${iteration}-c2`),
     },
-    { key: `${prefix}-i${iteration}-u1`, group, eq: "μ1 = (sum of values in cluster 1) / (count)", expect: num(u1) },
-    { key: `${prefix}-i${iteration}-u2`, group, eq: "μ2 = (sum of values in cluster 2) / (count)", expect: num(u2) },
+    { key: `${prefix}-i${iteration}-u1`, group, eq: "μ1 = (sum of values in cluster 1) / (count)", expect: num(u1), work: pickWork(cityB, `i${iteration}-u1`) },
+    { key: `${prefix}-i${iteration}-u2`, group, eq: "μ2 = (sum of values in cluster 2) / (count)", expect: num(u2), work: pickWork(cityB, `i${iteration}-u2`) },
   ];
 }
 
@@ -147,13 +182,10 @@ function CityLogistic() {
         <FormulaRun
           storageKey="cl-log-a"
           steps={[
-            { key: "x", eq: "x = MoistureIndex / 10", expect: num("0.8") },
-            { key: "y", eq: "y = Rejected", expect: num("1") },
+            { key: "x", eq: "x = MoistureIndex / 10", expect: num("0.8"), work: "The first material row of C201 is Paper with MoistureIndex 8, so x = 8/10 = 0.8000" },
+            { key: "y", eq: "y = Rejected", expect: num("1"), work: "The same row has Rejected = 1" },
           ]}
         />
-        <Reveal>
-          <p>The first material row of C201 is Paper, moisture 8, Rejected 1. x = 8/10 = 0.8000. y = 1.</p>
-        </Reveal>
       </Part>
       <Part id="cl-q4a-b" label="(b) Five epochs" marks="20">
         <Prompt>Complete five epochs. Show p, δ, the new w and the new b at each epoch.</Prompt>
@@ -166,25 +198,24 @@ function CityLogistic() {
             ]}
           />
         </Hint>
-        <FormulaRun storageKey="cl-log-b" steps={epochSteps("cl", cityEpochs, 1)} />
-        <Reveal title="Worked solution">
-          <p>Epoch 1 from w = 0.400000 and b = −0.100000: z = 0.220000, p = 0.5548, δ = −0.4452, w = 0.4712, b = −0.0110.</p>
-          <p className="mt-2">Epochs 2 to 5 (p, δ, w new, b new): 0.5905, −0.4095, 0.5368, 0.0709 · 0.6225, −0.3775, 0.5971, 0.1464 · 0.6512, −0.3488, 0.6530, 0.2162 · 0.6767, −0.3233, 0.7047, 0.2809.</p>
-        </Reveal>
+        <FormulaRun storageKey="cl-log-b" steps={epochSteps("cl", cityEpochs, 1, cityA)} />
       </Part>
       <Part id="cl-q4a-c" label="(c) Predict the class" marks="3">
         <Prompt>Using the final w and b, predict the class for the same record at a threshold of 0.5.</Prompt>
         <FormulaRun
           storageKey="cl-log-c"
           steps={[
-            { key: "z", eq: "z = w(final)·x + b(final)", expect: num("0.8446") },
-            { key: "p", eq: "p = 1 / [1 + e^(−z)]", expect: num("0.6994") },
-            { key: "c", eq: "Class 1 if p ≥ 0.5, otherwise class 0", expect: text("1|class 1|rejected"), placeholder: "0 or 1" },
+            { key: "z", eq: "z = w(final)·x + b(final)", expect: num("0.8446"), work: pickWork(cityA, "z") },
+            { key: "p", eq: "p = 1 / [1 + e^(−z)]", expect: num("0.6994"), work: pickWork(cityA, "p") },
+            {
+              key: "c",
+              eq: "Class 1 if p ≥ 0.5, otherwise class 0",
+              expect: text("1|class 1|rejected"),
+              placeholder: "0 or 1",
+              work: "p = 0.6994 is at least 0.5, so the class is 1 (Rejected), which matches y. Do not update w or b again before this prediction.",
+            },
           ]}
         />
-        <Reveal>
-          <p>z = 0.704693×0.8 + 0.280867 = 0.8446. p = 0.6994. That is at least 0.5, so the class is 1 (Rejected), which matches y. Do not update w or b again before this prediction.</p>
-        </Reveal>
       </Part>
     </div>
   );
@@ -206,12 +237,10 @@ function CityKMeans() {
               eq: "MoistureIndex for observations 1 to 8, in row order",
               expect: seq("8, 2, 3, 1, 4, 7, 6, 2"),
               placeholder: "8, 2, 3, …",
+              work: pickWork(cityB, "values"),
             },
           ]}
         />
-        <Reveal>
-          <p>8, 2, 3, 1, 4, 7, 6, 2.</p>
-        </Reveal>
       </Part>
       <Part id="cl-q4b-b" label="(b) Five iterations" marks="20">
         <Prompt>For each iteration, list the observation numbers assigned to each cluster and calculate both new centres. Show the first iteration in full.</Prompt>
@@ -227,33 +256,25 @@ function CityKMeans() {
         <FormulaRun
           storageKey="cl-km-b"
           steps={[
-            ...distanceSteps("clkm", 1, cityDistances),
-            ...centreSteps("clkm", 1, "2", "6.25"),
+            ...distanceSteps("clkm", 1, cityDistances, "1", "5"),
+            ...centreSteps("clkm", 1, "2", "6.25", pickWork(cityB, "i1-u1") ?? "", pickWork(cityB, "i1-u2") ?? ""),
             ...membershipSteps("clkm", 2, "2,3,4,5,8", "1,6,7", "2.4", "7"),
             ...membershipSteps("clkm", 3, "2,3,4,5,8", "1,6,7", "2.4", "7"),
             ...membershipSteps("clkm", 4, "2,3,4,5,8", "1,6,7", "2.4", "7"),
             ...membershipSteps("clkm", 5, "2,3,4,5,8", "1,6,7", "2.4", "7"),
           ]}
         />
-        <Reveal title="Worked solution">
-          <p>Iteration 1: cluster 1 is observations 2, 3, 4, 8 (values 2, 3, 1, 2). μ1 = 8/4 = 2.0000. Cluster 2 is 1, 5, 6, 7 (values 8, 4, 7, 6). μ2 = 25/4 = 6.2500.</p>
-          <p className="mt-2">Iteration 2 moves observation 5 into cluster 1. Cluster 1 = {"{2, 3, 4, 5, 8}"}, mean 2.4000. Cluster 2 = {"{1, 6, 7}"}, mean 7.0000.</p>
-          <p className="mt-2">Iterations 3, 4, and 5 keep those members, so the centres stay 2.4000 and 7.0000.</p>
-        </Reveal>
       </Part>
       <Part id="cl-q4b-c" label="(c) Final centres" marks="3">
         <Prompt>State the final two centres and say whether the cluster assignments changed between iterations 4 and 5.</Prompt>
         <FormulaRun
           storageKey="cl-km-c"
           steps={[
-            { key: "u1", eq: "Final μ1", expect: num("2.4") },
-            { key: "u2", eq: "Final μ2", expect: num("7") },
-            { key: "chg", eq: "Did the assignments change between iterations 4 and 5? (yes or no)", expect: text("no|n"), placeholder: "yes or no" },
+            { key: "u1", eq: "Final μ1", expect: num("2.4"), work: pickWork(cityB, "u1") },
+            { key: "u2", eq: "Final μ2", expect: num("7"), work: pickWork(cityB, "u2") },
+            { key: "chg", eq: "Did the assignments change between iterations 4 and 5? (yes or no)", expect: text("no|n"), placeholder: "yes or no", work: pickWork(cityB, "chg") },
           ]}
         />
-        <Reveal>
-          <p>Final centres are μ1 = 2.4000 and μ2 = 7.0000. Assignments did not change between iterations 4 and 5. They had already settled at iteration 2.</p>
-        </Reveal>
       </Part>
     </div>
   );
@@ -296,6 +317,9 @@ const medIter2 = [
   right: `|x − μ2| = |${row.xi} − μ2|`,
 }));
 
+const medU1 = "Cluster 1 = {2, 4, 6, 7}: (2.4 + 1.8 + 3.1 + 4.8) / 4 = 12.1/4 = 3.0250";
+const medU2 = "Cluster 2 = {1, 3, 5, 8}: (8.2 + 6.5 + 7.6 + 8.8) / 4 = 31.1/4 = 7.7750";
+
 export function MedCalculations() {
   const [option, setOption] = useState<Letter>("A");
   return (
@@ -327,39 +351,30 @@ function MedLogistic() {
         <FormulaRun
           storageKey="med-log-a"
           steps={[
-            { key: "x", eq: "x = ThermalRiskScore / 10", expect: num("0.82") },
-            { key: "y", eq: "y = Spoiled", expect: num("1") },
-            { key: "z", group: "Epoch 1", eq: "z = w·x + b", expect: num("0.2280") },
-            { key: "p", group: "Epoch 1", eq: "p = 1 / (1 + e^(−z))", expect: num("0.5568") },
-            { key: "d", group: "Epoch 1", eq: "δ = p − y", expect: num("-0.4432") },
-            { key: "w", group: "Epoch 1", eq: "w new = w − η·δ·x", expect: num("0.4909") },
-            { key: "b", group: "Epoch 1", eq: "b new = b − η·δ", expect: num("0.0108") },
+            { key: "x", eq: "x = ThermalRiskScore / 10", expect: num("0.82"), work: pickWork(medA, "x") },
+            { key: "y", eq: "y = Spoiled", expect: num("1"), work: pickWork(medA, "y") },
+            { key: "z", group: "Epoch 1", eq: "z = w·x + b", expect: num("0.2280"), work: pickWork(medA, "e1-z") },
+            { key: "p", group: "Epoch 1", eq: "p = 1 / (1 + e^(−z))", expect: num("0.5568"), work: pickWork(medA, "e1-p") },
+            { key: "d", group: "Epoch 1", eq: "δ = p − y", expect: num("-0.4432"), work: pickWork(medA, "e1-d") },
+            { key: "w", group: "Epoch 1", eq: "w new = w − η·δ·x", expect: num("0.4909"), work: pickWork(medA, "e1-w") },
+            { key: "b", group: "Epoch 1", eq: "b new = b − η·δ", expect: num("0.0108"), work: pickWork(medA, "e1-b") },
           ]}
         />
-        <Reveal>
-          <p>x = 8.2/10 = 0.82 and y = 1. z = 0.4×0.82 − 0.1 = 0.2280. p = 0.5568. δ = −0.4432. w = 0.4909. b = 0.0108.</p>
-        </Reveal>
       </Part>
       <Part id="med-a-b" label="(b) Epochs 2 to 5" marks="14">
         <Prompt>Complete Epochs 2 to 5 in a table showing updated w and b.</Prompt>
-        <FormulaRun storageKey="med-log-b" steps={epochSteps("med", medEpochs, 2)} />
-        <Reveal>
-          <p>Epochs 2 to 5 end at (w, b): (0.5725, 0.1103), (0.6461, 0.2001), (0.7127, 0.2814), (0.7734, 0.3554).</p>
-        </Reveal>
+        <FormulaRun storageKey="med-log-b" steps={epochSteps("med", medEpochs, 2, medA)} />
       </Part>
       <Part id="med-a-c" label="(c) Final class" marks="5">
         <Prompt>Compute the final predicted probability p after Epoch 5 and state the predicted class (threshold 0.5).</Prompt>
         <FormulaRun
           storageKey="med-log-c"
           steps={[
-            { key: "z", eq: "z = w(final)·x + b(final)", expect: num("0.9896") },
-            { key: "p", eq: "p = 1 / (1 + e^(−z))", expect: num("0.7290") },
-            { key: "c", eq: "Class 1 if p ≥ 0.5, otherwise class 0", expect: text("1|class 1|spoiled"), placeholder: "0 or 1" },
+            { key: "z", eq: "z = w(final)·x + b(final)", expect: num("0.9896"), work: pickWork(medA, "z") },
+            { key: "p", eq: "p = 1 / (1 + e^(−z))", expect: num("0.7290"), work: pickWork(medA, "p") },
+            { key: "c", eq: "Class 1 if p ≥ 0.5, otherwise class 0", expect: text("1|class 1|spoiled"), placeholder: "0 or 1", work: pickWork(medA, "c") },
           ]}
         />
-        <Reveal>
-          <p>z = 0.773447×0.82 + 0.355423 = 0.9896, so p = 0.7290. Predict class 1 (Spoiled).</p>
-        </Reveal>
       </Part>
     </div>
   );
@@ -376,21 +391,18 @@ function MedKMeans() {
         <Prompt>Complete Iteration 1 (distances, cluster assignments, and updated centres μ1, μ2).</Prompt>
         <FormulaRun
           storageKey="med-km-a"
-          steps={[...distanceSteps("medkm", 1, medIter1), ...centreSteps("medkm", 1, "3.025", "7.775")]}
+          steps={[...distanceSteps("medkm", 1, medIter1, "2.5", "7.5"), ...centreSteps("medkm", 1, "3.025", "7.775", medU1, medU2)]}
         />
-        <Reveal>
-          <p>Cluster 1 is observations 2, 4, 6, 7 and μ1 = 12.1/4 = 3.0250. Cluster 2 is 1, 3, 5, 8 and μ2 = 31.1/4 = 7.7750.</p>
-        </Reveal>
       </Part>
       <Part id="med-b-b" label="(b) Iteration 2" marks="10">
         <Prompt>Complete Iteration 2 using the updated centres from (a).</Prompt>
         <FormulaRun
           storageKey="med-km-b"
-          steps={[...distanceSteps("medkm", 2, medIter2), ...centreSteps("medkm", 2, "3.025", "7.775")]}
+          steps={[
+            ...distanceSteps("medkm", 2, medIter2, "3.025", "7.775"),
+            ...centreSteps("medkm", 2, "3.025", "7.775", `The members do not change. ${medU1}`, `The members do not change. ${medU2}`),
+          ]}
         />
-        <Reveal>
-          <p>The same members stay in each cluster, so the means stay 3.0250 and 7.7750.</p>
-        </Reveal>
       </Part>
       <Part id="med-b-c" label="(c) Iteration 3" marks="4">
         <Prompt>State whether the centres will change in Iteration 3 and justify your answer.</Prompt>
@@ -402,13 +414,11 @@ function MedKMeans() {
               eq: "Will μ1 or μ2 change in iteration 3? (yes or no)",
               expect: text("no|n|no change"),
               placeholder: "yes or no",
+              work: "No. Assignments did not change between iterations 1 and 2, so the means, and so the centres, cannot move.",
             },
           ]}
         />
         <Notes storageKey="med-km-why" placeholder="Why? One sentence." />
-        <Reveal>
-          <p>No. Assignments did not change between iterations 1 and 2, so the centres cannot move.</p>
-        </Reveal>
       </Part>
     </div>
   );
@@ -426,47 +436,38 @@ function MedNet() {
         <FormulaRun
           storageKey="med-nn-a"
           steps={[
-            { key: "zh", eq: "zh = w1·x1 + w2·x2 + bh", expect: num("0.5460") },
-            { key: "ah", eq: "ah = 1 / (1 + e^(−zh))", expect: num("0.6332") },
-            { key: "zo", eq: "zo = w3·ah + bo", expect: num("0.3432") },
-            { key: "yhat", eq: "ŷ = 1 / (1 + e^(−zo))", expect: num("0.5850") },
-            { key: "j", eq: "J = ½ (y − ŷ)²", expect: num("0.0861") },
+            { key: "zh", eq: "zh = w1·x1 + w2·x2 + bh", expect: num("0.5460"), work: pickWork(medC, "zh") },
+            { key: "ah", eq: "ah = 1 / (1 + e^(−zh))", expect: num("0.6332"), work: pickWork(medC, "ah") },
+            { key: "zo", eq: "zo = w3·ah + bo", expect: num("0.3432"), work: pickWork(medC, "zo") },
+            { key: "yhat", eq: "ŷ = 1 / (1 + e^(−zo))", expect: num("0.5850"), work: pickWork(medC, "yhat") },
+            { key: "j", eq: "J = ½ (y − ŷ)²", expect: num("0.0861"), work: pickWork(medC, "j") },
           ]}
         />
-        <Reveal>
-          <p>zh = 0.20×0.18 + 0.50×0.82 + 0.10 = 0.5460. ah = 0.6332. zo = 0.3432. ŷ = 0.5850. J = 0.0861.</p>
-        </Reveal>
       </Part>
       <Part id="med-c-b" label="(b) Backpropagation">
         <Prompt>Compute δo, δh and update all weights and biases.</Prompt>
         <FormulaRun
           storageKey="med-nn-b"
           steps={[
-            { key: "do", eq: "δo = (ŷ − y)·ŷ·(1 − ŷ)", expect: num("-0.1008") },
-            { key: "dh", eq: "δh = δo·w3·ah·(1 − ah)", expect: num("-0.0164") },
-            { key: "w3", eq: "w3 ← w3 − η·δo·ah", expect: num("0.7319") },
-            { key: "bo", eq: "bo ← bo − η·δo", expect: num("-0.0496") },
-            { key: "w1", eq: "w1 ← w1 − η·δh·x1", expect: num("0.2015") },
-            { key: "w2", eq: "w2 ← w2 − η·δh·x2", expect: num("0.5067") },
-            { key: "bh", eq: "bh ← bh − η·δh", expect: num("0.1082") },
+            { key: "do", eq: "δo = (ŷ − y)·ŷ·(1 − ŷ)", expect: num("-0.1008"), work: pickWork(medC, "do") },
+            { key: "dh", eq: "δh = δo·w3·ah·(1 − ah)", expect: num("-0.0164"), work: pickWork(medC, "dh") },
+            { key: "w3", eq: "w3 ← w3 − η·δo·ah", expect: num("0.7319"), work: pickWork(medC, "w3") },
+            { key: "bo", eq: "bo ← bo − η·δo", expect: num("-0.0496"), work: pickWork(medC, "bo") },
+            { key: "w1", eq: "w1 ← w1 − η·δh·x1", expect: num("0.2015"), work: pickWork(medC, "w1") },
+            { key: "w2", eq: "w2 ← w2 − η·δh·x2", expect: num("0.5067"), work: pickWork(medC, "w2") },
+            { key: "bh", eq: "bh ← bh − η·δh", expect: num("0.1082"), work: pickWork(medC, "bh") },
           ]}
         />
-        <Reveal>
-          <p>δo = −0.1008. δh = −0.0164. Updated: w3 = 0.7319, bo = −0.0496, w1 = 0.2015, w2 = 0.5067, bh = 0.1082.</p>
-        </Reveal>
       </Part>
       <Part id="med-c-c" label="(c) New cost">
         <Prompt>Recompute ŷ new and verify that J new is smaller than J.</Prompt>
         <FormulaRun
           storageKey="med-nn-c"
           steps={[
-            { key: "yn", eq: "ŷ new = σ(w3 new·ah new + bo new)", expect: num("0.6026") },
-            { key: "jn", eq: "J new = ½ (y − ŷ new)²", expect: num("0.0790") },
+            { key: "yn", eq: "ŷ new = σ(w3 new·ah new + bo new)", expect: num("0.6026"), work: join(pickWork(medC, "ahn"), pickWork(medC, "yn")) },
+            { key: "jn", eq: "J new = ½ (y − ŷ new)²", expect: num("0.0790"), work: pickWork(medC, "jn") },
           ]}
         />
-        <Reveal>
-          <p>ŷ new = 0.6026 and J new = 0.0790, which is smaller than 0.0861.</p>
-        </Reveal>
       </Part>
     </div>
   );
@@ -484,41 +485,32 @@ function MedOls() {
         <FormulaRun
           storageKey="med-ols-a"
           steps={[
-            { key: "xb", eq: "x̄ = Σx / n", expect: num("5.4") },
-            { key: "yb", eq: "ȳ = Σy / n", expect: num("317.5") },
-            { key: "sxx", eq: "Σ(xi − x̄)²", expect: num("53.06") },
-            { key: "sxy", eq: "Σ(xi − x̄)(yi − ȳ)", expect: num("-996") },
+            { key: "xb", eq: "x̄ = Σx / n", expect: num("5.4"), work: pickWork(medD, "xb") },
+            { key: "yb", eq: "ȳ = Σy / n", expect: num("317.5"), work: pickWork(medD, "yb") },
+            { key: "sxx", eq: "Σ(xi − x̄)²", expect: num("53.06"), work: pickWork(medD, "sxx") },
+            { key: "sxy", eq: "Σ(xi − x̄)(yi − ȳ)", expect: num("-996"), work: pickWork(medD, "sxy") },
           ]}
         />
-        <Reveal>
-          <p>n = 8. x̄ = 43.2/8 = 5.40. ȳ = 2540/8 = 317.50. Σ(x − x̄)² = 53.0600. Σ(x − x̄)(y − ȳ) = −996.0000.</p>
-        </Reveal>
       </Part>
       <Part id="med-d-b" label="(b) Slope and intercept">
         <Prompt>Find slope b and intercept a.</Prompt>
         <FormulaRun
           storageKey="med-ols-b"
           steps={[
-            { key: "b", eq: "b = Σ(xi − x̄)(yi − ȳ) / Σ(xi − x̄)²", expect: num("-18.7712") },
-            { key: "a", eq: "a = ȳ − b·x̄", expect: num("418.8645") },
+            { key: "b", eq: "b = Σ(xi − x̄)(yi − ȳ) / Σ(xi − x̄)²", expect: num("-18.7712"), work: pickWork(medD, "b") },
+            { key: "a", eq: "a = ȳ − b·x̄", expect: num("418.8645"), work: pickWork(medD, "a") },
           ]}
         />
-        <Reveal>
-          <p>b = −996 / 53.06 = −18.7712. a = 317.50 − (−18.7712)×5.40 = 418.8645. So ŷ = 418.8645 − 18.7712 x.</p>
-        </Reveal>
       </Part>
       <Part id="med-d-c" label="(c) Prediction and residual">
         <Prompt>Predict BatchWeight_kg at ThermalRiskScore = 5.0 and compute the residual for Obs 1.</Prompt>
         <FormulaRun
           storageKey="med-ols-c"
           steps={[
-            { key: "y5", eq: "ŷ = a + b·x    at x = 5", expect: num("325.0085") },
-            { key: "e1", eq: "e = y − ŷ    for Obs 1 (x = 8.2, y = 180)", expect: num("-84.9406") },
+            { key: "y5", eq: "ŷ = a + b·x    at x = 5", expect: num("325.0085"), work: pickWork(medD, "yp") },
+            { key: "e1", eq: "e = y − ŷ    for Obs 1 (x = 8.2, y = 180)", expect: num("-84.9406"), work: pickWork(medD, "res") },
           ]}
         />
-        <Reveal>
-          <p>At x = 5, ŷ = 325.0085 kg. Obs 1: ŷ = 264.9406, residual = 180 − 264.9406 = −84.9406 kg.</p>
-        </Reveal>
       </Part>
     </div>
   );
@@ -536,39 +528,30 @@ function MedTree() {
         <FormulaRun
           storageKey="med-tree-a"
           steps={[
-            { key: "h", eq: "H(S) = − Σ p·log2(p)", expect: num("1") },
-            { key: "g", eq: "G(S) = 1 − Σ p²", expect: num("0.5") },
+            { key: "h", eq: "H(S) = − Σ p·log2(p)", expect: num("1"), work: pickWork(medE, "h") },
+            { key: "g", eq: "G(S) = 1 − Σ p²", expect: num("0.5"), work: pickWork(medE, "g") },
           ]}
         />
-        <Reveal>
-          <p>The parent is 4/8, so H(S) = 1.0000 and G(S) = 0.5000.</p>
-        </Reveal>
       </Part>
       <Part id="med-e-b" label="(b) Feature gains">
         <Prompt>Compute IG(S, A) and ΔG for DrugCategory, then for FleetType.</Prompt>
         <FormulaRun
           storageKey="med-tree-b"
           steps={[
-            { key: "igd", group: "DrugCategory", eq: "IG(S, DrugCategory) = H(S) − Σ (|Sv|/|S|) H(Sv)", expect: num("0.75") },
-            { key: "dgd", group: "DrugCategory", eq: "ΔG(S, DrugCategory) = G(S) − Σ (|Sv|/|S|) G(Sv)", expect: num("0.375") },
-            { key: "igf", group: "FleetType", eq: "IG(S, FleetType) = H(S) − Σ (|Sv|/|S|) H(Sv)", expect: num("0") },
-            { key: "dgf", group: "FleetType", eq: "ΔG(S, FleetType) = G(S) − Σ (|Sv|/|S|) G(Sv)", expect: num("0") },
+            { key: "igd", group: "DrugCategory", eq: "IG(S, DrugCategory) = H(S) − Σ (|Sv|/|S|) H(Sv)", expect: num("0.75"), work: join(pickWork(medE, "wh-10"), `IG = ${pickWork(medE, "ig-10")}`) },
+            { key: "dgd", group: "DrugCategory", eq: "ΔG(S, DrugCategory) = G(S) − Σ (|Sv|/|S|) G(Sv)", expect: num("0.375"), work: join(pickWork(medE, "wg-10"), `ΔG = ${pickWork(medE, "dg-10")}`) },
+            { key: "igf", group: "FleetType", eq: "IG(S, FleetType) = H(S) − Σ (|Sv|/|S|) H(Sv)", expect: num("0"), work: join(pickWork(medE, "wh-8"), `IG = ${pickWork(medE, "ig-8")}`) },
+            { key: "dgf", group: "FleetType", eq: "ΔG(S, FleetType) = G(S) − Σ (|Sv|/|S|) G(Sv)", expect: num("0"), work: join(pickWork(medE, "wg-8"), `ΔG = ${pickWork(medE, "dg-8")}`) },
           ]}
         />
-        <Reveal>
-          <p>DrugCategory: weighted child entropy is 0.25, so IG = 0.7500 and ΔG = 0.3750. FleetType: both branches are 2/2, so IG = 0 and ΔG = 0.</p>
-        </Reveal>
       </Part>
       <Part id="med-e-c" label="(c) Root and leaf rules">
         <Prompt>Select the root node and write the leaf rules for Vaccine and Insulin.</Prompt>
         <FormulaRun
           storageKey="med-tree-c"
-          steps={[{ key: "root", eq: "Root = the feature with the larger information gain", expect: text("drugcategory|drug category"), placeholder: "Feature name" }]}
+          steps={[{ key: "root", eq: "Root = the feature with the larger information gain", expect: text("drugcategory|drug category"), placeholder: "Feature name", work: pickWork(medE, "root") }]}
         />
         <Notes storageKey="med-tree-rules" placeholder="IF DrugCategory = Vaccine THEN …  IF Insulin THEN …" />
-        <Reveal>
-          <p>Root is DrugCategory. IF Vaccine THEN Spoiled = 1. IF Insulin THEN Spoiled = 0.</p>
-        </Reveal>
       </Part>
     </div>
   );
@@ -586,41 +569,32 @@ function MedSvm() {
         <FormulaRun
           storageKey="med-svm-a"
           steps={[
-            { key: "n", eq: "||w|| = √(w1² + w2²)", expect: num("4.6573") },
-            { key: "m", eq: "Margin width = 2 / ||w||", expect: num("0.4294") },
+            { key: "n", eq: "||w|| = √(w1² + w2²)", expect: num("4.6573"), work: pickWork(medF, "n") },
+            { key: "m", eq: "Margin width = 2 / ||w||", expect: num("0.4294"), work: pickWork(medF, "m") },
           ]}
         />
-        <Reveal>
-          <p>||w|| = √(1.44 + 20.25) = √21.69 = 4.6573. Margin width = 2/4.6573 = 0.4294.</p>
-        </Reveal>
       </Part>
       <Part id="med-f-b" label="(b) Scores and classes">
         <Prompt>Compute f(x) and the predicted class for Obs 3 and Obs 7.</Prompt>
         <FormulaRun
           storageKey="med-svm-b"
           steps={[
-            { key: "f3", group: "Obs 3 · x = (0.41, 0.65) · y = +1", eq: "f(x) = w1·x1 + w2·x2 + b", expect: num("0.6170") },
-            { key: "c3", group: "Obs 3 · x = (0.41, 0.65) · y = +1", eq: "Class +1 if f(x) > 0, otherwise −1", expect: text("+1|1|spoiled|+1 (spoiled)"), placeholder: "+1 or -1" },
-            { key: "f7", group: "Obs 7 · x = (0.33, 0.48) · y = −1", eq: "f(x) = w1·x1 + w2·x2 + b", expect: num("-0.2440") },
-            { key: "c7", group: "Obs 7 · x = (0.33, 0.48) · y = −1", eq: "Class +1 if f(x) > 0, otherwise −1", expect: text("-1|accepted|-1 (accepted)"), placeholder: "+1 or -1" },
+            { key: "f3", group: "Obs 3 · x = (0.41, 0.65) · y = +1", eq: "f(x) = w1·x1 + w2·x2 + b", expect: num("0.6170"), work: pickWork(medF, "f3") },
+            { key: "c3", group: "Obs 3 · x = (0.41, 0.65) · y = +1", eq: "Class +1 if f(x) > 0, otherwise −1", expect: text("+1|1|spoiled|+1 (spoiled)"), placeholder: "+1 or -1", work: pickWork(medF, "c3") },
+            { key: "f7", group: "Obs 7 · x = (0.33, 0.48) · y = −1", eq: "f(x) = w1·x1 + w2·x2 + b", expect: num("-0.2440"), work: pickWork(medF, "f7") },
+            { key: "c7", group: "Obs 7 · x = (0.33, 0.48) · y = −1", eq: "Class +1 if f(x) > 0, otherwise −1", expect: text("-1|accepted|-1 (accepted)"), placeholder: "+1 or -1", work: pickWork(medF, "c7") },
           ]}
         />
-        <Reveal>
-          <p>Obs 3: 1.2×0.41 + 4.5×0.65 − 2.8 = 0.6170, class +1 (Spoiled). Obs 7: 1.2×0.33 + 4.5×0.48 − 2.8 = −0.2440, class −1 (Accepted).</p>
-        </Reveal>
       </Part>
       <Part id="med-f-c" label="(c) Margin check">
         <Prompt>Check yi·f(xi) ≥ 1 for both rows.</Prompt>
         <FormulaRun
           storageKey="med-svm-c"
           steps={[
-            { key: "y3", eq: "y·f(x) for Obs 3", expect: num("0.6170") },
-            { key: "y7", eq: "y·f(x) for Obs 7", expect: num("0.2440") },
+            { key: "y3", eq: "y·f(x) for Obs 3", expect: num("0.6170"), work: join(pickWork(medF, "pos3"), pickWork(medF, "yf3")) },
+            { key: "y7", eq: "y·f(x) for Obs 7", expect: num("0.2440"), work: join(pickWork(medF, "pos7"), pickWork(medF, "yf7")) },
           ]}
         />
-        <Reveal>
-          <p>Both products are below 1. Both points are on the correct side and both sit inside the margin.</p>
-        </Reveal>
       </Part>
     </div>
   );

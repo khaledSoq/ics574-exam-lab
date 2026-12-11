@@ -106,11 +106,12 @@ export function CityLoopExam() {
       <Section id="cl-q2" kicker="Question 2" title="Data modelling" marks="25">
         <Part id="cl-q2a" label="(a) UNF and 1NF" marks="7">
           <Prompt>
-            Write the collection form in UNF with Materials as a repeating group. Then give the 1NF relation and its key. Relation notation is enough. Business rules: one collection uses one facility and one vehicle; a facility sits in one zone; a material code appears at most once in a collection; a code has one name; a vehicle ID has one type.
+            Write the collection form in UNF with Materials as a repeating group. Use Table 1 to show the corresponding 1NF relation and its key. Relation notation is sufficient. Business rules: Each collection belongs to one facility and uses one vehicle. Each facility belongs to one zone. A collection can contain several materials, but each material code appears at most once within a collection. A material code identifies one material name. A vehicle ID identifies one vehicle type. Collection IDs are unique across the system.
           </Prompt>
           <Hint>
             <Bullet
               items={[
+                "Read the rules first. Several materials per collection is why Materials is a repeating group. Collection IDs being unique is why Collection ID alone keys the parent.",
                 "Bucket 1 is the repeating parent: Collection ID plus everything that stays the same on both material rows (date, facility, zone, vehicle).",
                 "Bucket 3 is the repeating child: material code and name.",
                 "Bucket 4 is what is measured on the pair: weight, moisture, rejected.",
@@ -120,13 +121,13 @@ export function CityLoopExam() {
           </Hint>
           <Notes storageKey="cl-q2a" placeholder="UNF(…) and 1NF(…)" />
           <Reveal>
-            <p className="mb-2 font-semibold">UNF — repeating Materials group</p>
+            <p className="mb-2 font-semibold">UNF: repeating Materials group</p>
             <Mono>
               {`COLLECTION_UNF(*CollectionID, Date, FacilityID, FacilityName,
   ZoneID, ZoneName, VehicleID, VehicleType,
   { MaterialCode, MaterialName, Weight_kg, MoistureIndex, Rejected })`}
             </Mono>
-            <p className="mt-3 mb-2 font-semibold">1NF — one row per material, composite key</p>
+            <p className="mt-3 mb-2 font-semibold">1NF: one row per material, composite key</p>
             <Mono>
               {`COLLECTION_MATERIAL_1NF(*CollectionID, *MaterialCode, Date,
   FacilityID, FacilityName, ZoneID, ZoneName, VehicleID, VehicleType,
@@ -321,7 +322,7 @@ COLLECTION_MATERIAL(*#CollectionID, *#MaterialCode,
         </Part>
       </Section>
 
-      <Section id="cl-q4" kicker="Question 4" title="Model calculation — choose one option" marks="25">
+      <Section id="cl-q4" kicker="Question 4" title="Model calculation: choose one option" marks="25">
         <CityCalculations />
       </Section>
     </div>

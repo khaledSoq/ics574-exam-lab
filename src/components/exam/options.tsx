@@ -1,10 +1,10 @@
 import type { Q4Option } from "@/lib/q4";
 import { FormulaRun, Notes } from "./practice";
-import { Bullet, Hint, Part, Prompt, Reveal } from "./ui";
+import { Bullet, Hint, Part, Prompt } from "./ui";
 
 export type { Q4Option };
 
-/** One generated Question 4 option: prompt, how-to hints, checked answer lines, worked answer. */
+/** One generated Question 4 option: prompt, how-to hints, and answer boxes that each hide their own working. */
 export function OptionView({ option }: { option: Q4Option }) {
   return (
     <div className="flex flex-col gap-4">
@@ -24,13 +24,6 @@ export function OptionView({ option }: { option: Q4Option }) {
           )}
           <FormulaRun storageKey={p.id} steps={p.steps} />
           {p.notes && <Notes storageKey={`${p.id}-notes`} placeholder={p.notes} />}
-          <Reveal title="Worked solution">
-            {p.reveal.map((line, i) => (
-              <p key={i} className={i ? "mt-2" : undefined}>
-                {line}
-              </p>
-            ))}
-          </Reveal>
         </Part>
       ))}
     </div>
