@@ -1,14 +1,29 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { cityExtra, medExtra } from "@/data/q4";
 import { cityRaw, medRaw } from "@/data/exams";
 import { optA, optB, optC, optD, optE, optF } from "@/lib/q4";
-import { OptionTabs, OptionView, type Letter, type Q4Option } from "./options";
+import { useExporting } from "./export-context";
+import { LETTERS, MODEL_NAMES, OptionTabs, OptionView, type Letter, type Q4Option } from "./options";
 import { FormulaRun, Notes, num, seq, setOf, text, type FormulaStep } from "./practice";
 import { Bullet, Callout, Hint, Part, Prompt } from "./ui";
 
 function pick(list: Q4Option[], letter: Letter) {
   const found = list.find((o) => o.letter === letter);
   return found ? <OptionView key={letter} option={found} /> : null;
+}
+
+/** In the answers file every option is written out; the file keeps the ones with answers. */
+function Options({ show, render }: { show: Letter; render: (letter: Letter) => ReactNode }) {
+  if (!useExporting()) return <>{render(show)}</>;
+  return (
+    <>
+      {LETTERS.map((letter) => (
+        <div key={letter} data-x="option" data-title={`Option ${letter}: ${MODEL_NAMES[letter]}`}>
+          {render(letter)}
+        </div>
+      ))}
+    </>
+  );
 }
 
 /** Question 4 for a paper whose options all come from the engine. */
@@ -18,7 +33,7 @@ export function PaperCalculations({ options, note }: { options: Q4Option[]; note
     <div className="flex flex-col gap-4">
       <Callout>{note}</Callout>
       <OptionTabs value={option} onChange={setOption} />
-      {pick(options, option)}
+      <Options show={option} render={(letter) => pick(options, letter)} />
     </div>
   );
 }
@@ -163,7 +178,7 @@ export function CityCalculations() {
         Answer either Option A or Option B. Both options carry 25 marks. Show the first iteration in full. Keep at least six decimal places in intermediate calculations and report results to four decimal places. The doctor’s paper has A and B only. Options C to L are extra practice on the same table, covering every model in the slides.
       </Callout>
       <OptionTabs value={option} onChange={setOption} />
-      {option === "A" ? <CityLogistic /> : option === "B" ? <CityKMeans /> : pick(cityExtra, option)}
+      <Options show={option} render={(letter) => (letter === "A" ? <CityLogistic /> : letter === "B" ? <CityKMeans /> : pick(cityExtra, letter))} />
     </div>
   );
 }
@@ -328,15 +343,19 @@ export function MedCalculations() {
         Complete your assigned option. Options C to L are the other calculation models from the slides, on this same table. Retain at least 6 decimal places in intermediate steps and round final reported numbers to 4 decimal places.
       </Callout>
       <OptionTabs value={option} onChange={setOption} />
-      {option === "A" && <MedLogistic />}
-      {option === "B" && <MedKMeans />}
-      {option === "C" && <MedNet />}
-      {option === "D" && <MedOls />}
-      {option === "E" && <MedTree />}
-      {option === "F" && <MedSvm />}
-      {"GHIJKL".includes(option) && pick(medExtra, option)}
+      <Options show={option} render={medOption} />
     </div>
   );
+}
+
+function medOption(letter: Letter) {
+  if (letter === "A") return <MedLogistic />;
+  if (letter === "B") return <MedKMeans />;
+  if (letter === "C") return <MedNet />;
+  if (letter === "D") return <MedOls />;
+  if (letter === "E") return <MedTree />;
+  if (letter === "F") return <MedSvm />;
+  return pick(medExtra, letter);
 }
 
 function MedLogistic() {

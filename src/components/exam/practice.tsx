@@ -1,8 +1,17 @@
 import { Check, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
+import { readSaved, useExporting } from "./export-context";
 import { usePersist } from "./persist";
 
 export function Notes({ storageKey, placeholder }: { storageKey: string; placeholder: string }) {
+  if (useExporting()) {
+    const text = readSaved(storageKey, "").trim();
+    return <div data-x="answer" data-answered={text ? "1" : "0"} data-text={text} />;
+  }
+  return <NotesLive storageKey={storageKey} placeholder={placeholder} />;
+}
+
+function NotesLive({ storageKey, placeholder }: { storageKey: string; placeholder: string }) {
   const [text, setText] = usePersist(storageKey, "");
   return (
     <label className="block text-sm font-semibold">
@@ -35,7 +44,7 @@ function normalText(value: string) {
     .trim();
 }
 
-function matches(input: string, expect: CellExpect) {
+export function matches(input: string, expect: CellExpect) {
   const raw = input.trim();
   if (!raw) return false;
   const mode = expect.mode ?? "text";
@@ -208,13 +217,33 @@ function StepWorking({ step }: { step: FormulaStep }) {
   );
 }
 
-export function FormulaRun({
-  storageKey,
-  steps,
-}: {
-  storageKey: string;
-  steps: FormulaStep[];
-}) {
+export function FormulaRun({ storageKey, steps }: { storageKey: string; steps: FormulaStep[] }) {
+  if (useExporting()) {
+    const saved = readSaved<Record<string, string>>(`${storageKey}-steps`, {});
+    const answered = steps.some((step) => (saved[step.key] ?? "").trim() !== "");
+    return (
+      <div data-x="steps" data-answered={answered ? "1" : "0"}>
+        {steps.map((step) => {
+          const got = (saved[step.key] ?? "").trim();
+          return (
+            <div
+              key={step.key}
+              data-x="step"
+              data-group={step.group ?? ""}
+              data-eq={step.eq}
+              data-got={got}
+              data-want={step.expect.value.split("|")[0]}
+              data-ok={got ? (matches(got, step.expect) ? "1" : "0") : ""}
+            />
+          );
+        })}
+      </div>
+    );
+  }
+  return <FormulaRunLive storageKey={storageKey} steps={steps} />;
+}
+
+function FormulaRunLive({ storageKey, steps }: { storageKey: string; steps: FormulaStep[] }) {
   const [values, setValues] = usePersist<Record<string, string>>(`${storageKey}-steps`, {});
   const [checked, setChecked] = useState(false);
 
