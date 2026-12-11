@@ -36,10 +36,18 @@ type ModelEdge = { from: number; to: number; label: string };
 
 const STAGES = ["Capture", "Ingest", "Store", "Compute", "Use"] as const;
 
-/** Every pairing of the four ERD end markers, the common ones first. */
-const ENDS = ["1", "0..1", "1..*", "0..*"] as const;
-const COMMON = ["1 to 0..*", "1 to 1..*", "1 to 1", "1 to 0..1"];
-export const CARDINALITIES = [...COMMON, ...ENDS.flatMap((a) => ENDS.map((b) => `${a} to ${b}`)).filter((c) => !COMMON.includes(c))];
+/** The cardinalities the ERD lecture and the papers use, parent side first. */
+export const CARDINALITIES = [
+  { card: "1 to 0..*", name: "one to many, optional" },
+  { card: "1 to 1..*", name: "one to many, mandatory" },
+  { card: "1 to 1", name: "one to one" },
+  { card: "1 to 0..1", name: "one to one, optional" },
+  { card: "0..* to 0..*", name: "many to many, needs a bridge table" },
+];
+
+export function cardName(card: string) {
+  return CARDINALITIES.find((c) => c.card === card)?.name ?? "";
+}
 
 /** Split an ERD arrow label into its relationship name and its cardinality. */
 export function splitLabel(label: string): { verb: string; card: string } {
@@ -55,13 +63,14 @@ export function joinLabel(verb: string, card: string) {
 
 function CardSelect({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   return (
-    <select value={value} onChange={(event) => onChange(event.target.value)} aria-label={label} className="min-h-11 rounded-xl border border-line bg-card px-2 text-base">
+    <select value={value} onChange={(event) => onChange(event.target.value)} aria-label={label} className="min-h-11 w-full min-w-0 rounded-xl border border-line bg-card px-2 text-base">
       {!value && <option value="">Cardinality…</option>}
       {CARDINALITIES.map((c) => (
-        <option key={c} value={c}>
-          {c}
+        <option key={c.card} value={c.card}>
+          {c.card} ({c.name})
         </option>
       ))}
+      {value && !cardName(value) && <option value={value}>{value}</option>}
     </select>
   );
 }
@@ -128,7 +137,9 @@ function BoardExport({ storageKey, title, variant }: { storageKey: string; title
   const tidyLabel = (label: string) => {
     if (variant !== "erd") return label.trim();
     const parts = splitLabel(label);
-    return parts.card ? joinLabel(parts.verb, parts.card) : label.trim();
+    if (!parts.card) return label.trim();
+    const named = cardName(parts.card);
+    return `${joinLabel(parts.verb, parts.card)}${named ? ` (${named})` : ""}`;
   };
   const links = edges.map((e) => `${name(e.from)} → ${name(e.to)}${tidyLabel(e.label) ? `: ${tidyLabel(e.label)}` : ""}`);
   const drawn = lines.length + links.length > 0;
@@ -714,8 +725,8 @@ function DiagramBoardLive({
               <label className="flex flex-col gap-1 text-sm">
                 <span className="font-semibold">{linkFrom ? "Now tap the box it points to." : "Tap the first box, then the next."}</span>
                 {variant === "erd" ? (
-                  <div className="flex flex-wrap gap-2">
-                    <input value={verb} onChange={(event) => setVerb(event.target.value)} placeholder="Relationship name (optional)" className="min-h-11 min-w-0 flex-1 rounded-xl border border-line px-3" />
+                  <div className="grid gap-2">
+                    <input value={verb} onChange={(event) => setVerb(event.target.value)} placeholder="Relationship name (optional)" className="min-h-11 min-w-0 rounded-xl border border-line px-3" />
                     <CardSelect value={card} onChange={setCard} label="Cardinality of the next arrow" />
                   </div>
                 ) : (
@@ -760,17 +771,17 @@ function DiagramBoardLive({
                           <span className="truncate font-semibold">
                             {from} → {to}
                           </span>
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex items-center gap-2">
                             <input
                               value={parts.verb}
                               onChange={(event) => setLabel(joinLabel(event.target.value, parts.card))}
-                              placeholder="Name"
+                              placeholder="Relationship name"
                               aria-label={`Relationship name ${from} to ${to}`}
-                              className="min-h-11 w-28 min-w-0 flex-1 rounded-xl border border-line px-2"
+                              className="min-h-11 min-w-0 flex-1 rounded-xl border border-line px-2"
                             />
-                            <CardSelect value={parts.card} onChange={(c) => setLabel(joinLabel(parts.verb, c))} label={`Cardinality ${from} to ${to}`} />
                             {remove}
                           </div>
+                          <CardSelect value={parts.card} onChange={(c) => setLabel(joinLabel(parts.verb, c))} label={`Cardinality ${from} to ${to}`} />
                         </li>
                       );
                     }
