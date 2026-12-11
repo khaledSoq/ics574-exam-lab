@@ -193,7 +193,7 @@ function anchors(exam: Exam) {
       { label: "Aim", value: "Fewer rejected materials" },
       { label: "Main event", value: "Collection (repeats across rows)" },
       { label: "Repeating child", value: "Material code" },
-      { label: "Outcome and score", value: "Invalid, and DelayScore" },
+      { label: "Outcome and score", value: "Rejected, and moisture index" },
     ];
   }
   return [

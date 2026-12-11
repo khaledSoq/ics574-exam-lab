@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Link2, Maximize2, Plus, RotateCcw, Rows3, Trash2, X } from "lucide-react";
+import { readSaved, useExporting } from "./export-context";
 import { usePersist } from "./persist";
 
 export type BoardRole = "stage" | "tool" | "box";
@@ -35,6 +36,36 @@ type ModelEdge = { from: number; to: number; label: string };
 
 const STAGES = ["Capture", "Ingest", "Store", "Compute", "Use"] as const;
 
+/** Every pairing of the four ERD end markers, the common ones first. */
+const ENDS = ["1", "0..1", "1..*", "0..*"] as const;
+const COMMON = ["1 to 0..*", "1 to 1..*", "1 to 1", "1 to 0..1"];
+export const CARDINALITIES = [...COMMON, ...ENDS.flatMap((a) => ENDS.map((b) => `${a} to ${b}`)).filter((c) => !COMMON.includes(c))];
+
+/** Split an ERD arrow label into its relationship name and its cardinality. */
+export function splitLabel(label: string): { verb: string; card: string } {
+  const end = "(0\\.\\.1|0\\.\\.\\*|1\\.\\.\\*|1)";
+  const found = label.match(new RegExp(`^(.*?)\\s*${end}\\s*(?:to|–|—|-)\\s*${end}\\s*$`));
+  if (!found) return { verb: label.trim(), card: "" };
+  return { verb: found[1].trim(), card: `${found[2]} to ${found[3]}` };
+}
+
+export function joinLabel(verb: string, card: string) {
+  return [verb.trim(), card].filter(Boolean).join(" ");
+}
+
+function CardSelect({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  return (
+    <select value={value} onChange={(event) => onChange(event.target.value)} aria-label={label} className="min-h-11 rounded-xl border border-line bg-card px-2 text-base">
+      {!value && <option value="">Cardinality…</option>}
+      {CARDINALITIES.map((c) => (
+        <option key={c} value={c}>
+          {c}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 type Drag = {
   id: string;
   pointerId: number;
@@ -68,7 +99,43 @@ function stageSpots(width: number, height: number): { title: string; x: number; 
   });
 }
 
-export function DiagramBoard({
+type BoardProps = {
+  storageKey: string;
+  title: string;
+  help: string;
+  variant: "pipeline" | "erd";
+  presets?: string[];
+  edgeDefault?: string;
+  model?: { boxes: ModelBox[]; edges: ModelEdge[] };
+};
+
+export function DiagramBoard(props: BoardProps) {
+  if (useExporting()) return <BoardExport storageKey={props.storageKey} title={props.title} variant={props.variant} />;
+  return <DiagramBoardLive {...props} />;
+}
+
+/** The saved drawing as text: each box, then each arrow, for the answers file. */
+function BoardExport({ storageKey, title, variant }: { storageKey: string; title: string; variant: "pipeline" | "erd" }) {
+  const boxes = readSaved<BoardBox[]>(`${storageKey}-boxes`, []);
+  const edges = readSaved<BoardEdge[]>(`${storageKey}-edges`, []);
+  const name = (id: string) => boxes.find((b) => b.id === id)?.title ?? "?";
+  const lines =
+    variant === "pipeline"
+      ? boxes
+          .filter((b) => b.role === "tool")
+          .map((b) => `${boxes.find((st) => st.id === b.stageId)?.title ?? "No stage"}: ${b.title}${b.body.trim() ? ` (${b.body.trim().replace(/\s*\n\s*/g, "; ")})` : ""}`)
+      : boxes.map((b) => `${b.title}${b.body.trim() ? `: ${b.body.trim().split(/\s*\n\s*/).join(", ")}` : ""}`);
+  const tidyLabel = (label: string) => {
+    if (variant !== "erd") return label.trim();
+    const parts = splitLabel(label);
+    return parts.card ? joinLabel(parts.verb, parts.card) : label.trim();
+  };
+  const links = edges.map((e) => `${name(e.from)} → ${name(e.to)}${tidyLabel(e.label) ? `: ${tidyLabel(e.label)}` : ""}`);
+  const drawn = lines.length + links.length > 0;
+  return <div data-x="board" data-title={title} data-answered={drawn ? "1" : "0"} data-boxes={JSON.stringify(lines)} data-links={JSON.stringify(links)} />;
+}
+
+function DiagramBoardLive({
   storageKey,
   title,
   help,
@@ -91,6 +158,8 @@ export function DiagramBoard({
   const [linking, setLinking] = useState(false);
   const [linkFrom, setLinkFrom] = useState<string | null>(null);
   const [edgeLabel, setEdgeLabel] = useState(edgeDefault);
+  const [verb, setVerb] = useState("");
+  const [card, setCard] = useState(() => splitLabel(edgeDefault).card || "1 to 0..*");
   const [selected, setSelected] = useState<string | null>(null);
   const [activeStage, setActiveStage] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -258,7 +327,7 @@ export function DiagramBoard({
       setLinkFrom((from) => {
         if (!from) return id;
         if (from !== id) {
-          const label = edgeLabel.trim();
+          const label = variant === "erd" ? joinLabel(verb, card) : edgeLabel.trim();
           setEdges((current) => [...current, { id: crypto.randomUUID(), from, to: id, label }]);
         }
         return null;
@@ -644,7 +713,14 @@ export function DiagramBoard({
             {linking && (
               <label className="flex flex-col gap-1 text-sm">
                 <span className="font-semibold">{linkFrom ? "Now tap the box it points to." : "Tap the first box, then the next."}</span>
-                <input value={edgeLabel} onChange={(event) => setEdgeLabel(event.target.value)} placeholder="Arrow label" className="min-h-11 rounded-xl border border-line px-3" />
+                {variant === "erd" ? (
+                  <div className="flex flex-wrap gap-2">
+                    <input value={verb} onChange={(event) => setVerb(event.target.value)} placeholder="Relationship name (optional)" className="min-h-11 min-w-0 flex-1 rounded-xl border border-line px-3" />
+                    <CardSelect value={card} onChange={setCard} label="Cardinality of the next arrow" />
+                  </div>
+                ) : (
+                  <input value={edgeLabel} onChange={(event) => setEdgeLabel(event.target.value)} placeholder="Arrow label" className="min-h-11 rounded-xl border border-line px-3" />
+                )}
               </label>
             )}
             {variant === "erd" && selectedBox && !linking && (
@@ -671,6 +747,33 @@ export function DiagramBoard({
                   {edges.map((edge) => {
                     const from = boxes.find((box) => box.id === edge.from)?.title ?? "?";
                     const to = boxes.find((box) => box.id === edge.to)?.title ?? "?";
+                    const setLabel = (label: string) => setEdges((current) => current.map((item) => (item.id === edge.id ? { ...item, label } : item)));
+                    const remove = (
+                      <button type="button" className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-line" aria-label="Delete arrow" onClick={() => setEdges((current) => current.filter((item) => item.id !== edge.id))}>
+                        <Trash2 className="size-4" />
+                      </button>
+                    );
+                    if (variant === "erd") {
+                      const parts = splitLabel(edge.label);
+                      return (
+                        <li key={edge.id} className="flex flex-col gap-1 border-b border-line pb-2">
+                          <span className="truncate font-semibold">
+                            {from} → {to}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <input
+                              value={parts.verb}
+                              onChange={(event) => setLabel(joinLabel(event.target.value, parts.card))}
+                              placeholder="Name"
+                              aria-label={`Relationship name ${from} to ${to}`}
+                              className="min-h-11 w-28 min-w-0 flex-1 rounded-xl border border-line px-2"
+                            />
+                            <CardSelect value={parts.card} onChange={(c) => setLabel(joinLabel(parts.verb, c))} label={`Cardinality ${from} to ${to}`} />
+                            {remove}
+                          </div>
+                        </li>
+                      );
+                    }
                     return (
                       <li key={edge.id} className="flex items-center gap-2">
                         <span className="min-w-0 flex-1 truncate">
