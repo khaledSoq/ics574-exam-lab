@@ -2,7 +2,7 @@ import type { PaperContent } from "@/components/exam/paper";
 import { careQ4, freshQ4 } from "./q4";
 
 const q4note =
-  "Answer one option only. All options carry 25 marks. Show the first iteration in full. Keep at least six decimal places in intermediate calculations and report results to four decimal places. Ten options are given so you can practise every model from the slides.";
+  "Answer one option only. All options carry 25 marks. Show the first iteration in full. Keep at least six decimal places in intermediate calculations and report results to four decimal places. Twelve options are given so you can practise every model from the slides.";
 
 function pipelineModel(source: string, sourceBody: string, kafka: string, store: string, spark: string, superset: string) {
   return {
