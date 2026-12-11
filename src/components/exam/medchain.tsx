@@ -79,13 +79,14 @@ export function MedChainExam() {
 
       <Section id="med-q2" kicker="Question 2" title="Data modelling" marks="25">
         <Part id="med-q2a" label="(a) UNF through 3NF" marks="14">
-          <Prompt>Normalise Table 1 from UNF through 1NF, 2NF, and 3NF. Mark primary keys with * and foreign keys with #. A shipment repeats once per drug. Assume one shipment leaves one hub on one fleet unit, a hub sits in one region, a drug code has one category, and a fleet ID has one type.</Prompt>
+          <Prompt>Normalise Table 1 from UNF through 1NF, 2NF, and 3NF. Mark primary keys with * and foreign keys with #. Business rules: Each shipment leaves from one hub and uses one fleet unit. Each hub belongs to one region. A shipment can carry several drugs, but each drug code appears at most once within a shipment. A drug code identifies one drug category. A fleet ID identifies one fleet type. Shipment IDs are unique across the system.</Prompt>
           <Hint>
             <Bullet
               items={[
                 "Main event is ShipmentID. Repeating child is DrugCode. Bridge measures are weight, thermal risk, and spoiled.",
                 "UNF: shipment attributes, then a brace group for the drug lines.",
-                "1NF: flatten the group. Key is (*ShipmentID, *DrugCode).",
+                "1NF: flatten the group. Key is (*ShipmentID, *DrugCode), because a drug appears at most once in a shipment.",
+                "Several drugs per shipment is why the drug lines repeat. Shipment IDs being unique is why ShipmentID alone keys the parent.",
                 "2NF: DrugCategory depends only on DrugCode. Shipment columns depend only on ShipmentID. Leave the three measures on SHIPMENT_BATCH.",
                 "3NF: HubName and RegionID depend on HubID; RegionName depends on RegionID; FleetType depends on FleetID. Extract REGION, HUB, and FLEET.",
               ]}

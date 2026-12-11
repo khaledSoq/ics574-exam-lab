@@ -30,7 +30,7 @@ function pipelineModel(source: string, sourceBody: string, kafka: string, store:
 export const freshPaper: PaperContent = {
   prefix: "fc",
   callout:
-    "FreshCart delivers groceries from local stores. Couriers scan each product at hand-over and the app records a TempExposure score from 0 to 10 (how long the product sat outside its safe temperature). If the customer sends the product back, Returned is set to 1. FreshCart wants fewer returns, efficient delivery runs and reliable manager reports. Business rules: each order comes from one store and uses one courier; each store is in one city; a product code appears at most once in an order; a product code has one name; a courier ID has one type. Answer all of Questions 1 to 3, then one option of Question 4.",
+    "FreshCart delivers groceries from local stores. Couriers scan each product at hand-over and the app records a TempExposure score from 0 to 10 (how long the product sat outside its safe temperature). If the customer sends the product back, Returned is set to 1. FreshCart wants fewer returns, efficient delivery runs and reliable manager reports. Business rules: Each order belongs to one store and uses one courier. Each store belongs to one city. An order can contain several products, but each product code appears at most once within an order. A product code identifies one product name. A courier ID identifies one courier type. Order IDs are unique across the system. Answer all of Questions 1 to 3, then one option of Question 4.",
   q1: [
     {
       id: "fc-q1a",
@@ -99,12 +99,13 @@ export const freshPaper: PaperContent = {
       id: "fc-q2a",
       label: "(a) UNF and 1NF",
       marks: "7",
-      prompt: "Write the order form in UNF with Products as a repeating group. Use Table 1 to show the corresponding 1NF relation and its key. Relation notation is sufficient.",
+      prompt: "Write the order form in UNF with Products as a repeating group. Use Table 1 to show the corresponding 1NF relation and its key. Relation notation is sufficient. Business rules: Each order belongs to one store and uses one courier. Each store belongs to one city. An order can contain several products, but each product code appears at most once within an order. A product code identifies one product name. A courier ID identifies one courier type. Order IDs are unique across the system.",
       hint: [
         "Parent bucket: Order ID with the columns that repeat on both product rows (date, store, city, courier).",
         "Child bucket: product code and name.",
         "Measured on the pair: weight, TempExposure, Returned.",
         "1NF key = Order ID + Product code, because a product appears at most once in an order.",
+        "Several products per order is why Products repeats. Order IDs being unique is why Order ID alone keys the parent.",
       ],
       notes: "UNF(…) and 1NF(…)",
       answer: [
@@ -232,7 +233,7 @@ export const freshPaper: PaperContent = {
 export const carePaper: PaperContent = {
   prefix: "cr",
   callout:
-    "CareLab collects patient samples from clinics and drives them to a central laboratory. A courier records each test tube and a DelayScore from 0 to 10 (how late and how warm the trip was). The lab later sets Invalid to 1 if the sample cannot be tested. CareLab wants fewer invalid samples, efficient courier runs and reliable reports. Business rules: each visit belongs to one clinic and uses one courier; each clinic is in one region; a test code appears at most once in a visit; a test code has one name; a courier ID has one type. Answer all of Questions 1 to 3, then one option of Question 4.",
+    "CareLab collects patient samples from clinics and drives them to a central laboratory. A courier records each test tube and a DelayScore from 0 to 10 (how late and how warm the trip was). The lab later sets Invalid to 1 if the sample cannot be tested. CareLab wants fewer invalid samples, efficient courier runs and reliable reports. Business rules: Each visit belongs to one clinic and uses one courier. Each clinic belongs to one region. A visit can contain several tests, but each test code appears at most once within a visit. A test code identifies one test name. A courier ID identifies one courier type. Visit IDs are unique across the system. Answer all of Questions 1 to 3, then one option of Question 4.",
   q1: [
     {
       id: "cr-q1a",
@@ -294,8 +295,8 @@ export const carePaper: PaperContent = {
       id: "cr-q2a",
       label: "(a) UNF and 1NF",
       marks: "7",
-      prompt: "Write the visit form in UNF with Tests as a repeating group. Use Table 1 to show the corresponding 1NF relation and its key. Relation notation is sufficient.",
-      hint: ["Parent: VisitID with date, clinic, region and courier.", "Child: test code and name.", "Measured on the pair: volume, DelayScore, Invalid.", "1NF key = VisitID + TestCode."],
+      prompt: "Write the visit form in UNF with Tests as a repeating group. Use Table 1 to show the corresponding 1NF relation and its key. Relation notation is sufficient. Business rules: Each visit belongs to one clinic and uses one courier. Each clinic belongs to one region. A visit can contain several tests, but each test code appears at most once within a visit. A test code identifies one test name. A courier ID identifies one courier type. Visit IDs are unique across the system.",
+      hint: ["Parent: VisitID with date, clinic, region and courier.", "Child: test code and name.", "Measured on the pair: volume, DelayScore, Invalid.", "1NF key = VisitID + TestCode, because a test appears at most once in a visit.", "Several tests per visit is why Tests repeats. Visit IDs being unique is why VisitID alone keys the parent."],
       notes: "UNF(…) and 1NF(…)",
       answer: [
         "**UNF**",
