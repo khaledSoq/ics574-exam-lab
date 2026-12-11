@@ -569,158 +569,353 @@ export function optG(P: GParams, pre: string): Q4Option {
   };
 }
 
-/* H. Naive Bayes */
-export type HParams = { rows: Raw[]; yIdx: number; yName: string; labels: Labels; laplace?: boolean; query: [string, number, string][] };
+/* H. AdaBoost (one round) */
+export type HParams = { rows: Raw[]; yIdx: number; yName: string; stump: string; h: (r: Raw) => 1 | -1 };
 export function optH(P: HParams, pre: string): Q4Option {
-  const rows = P.rows;
-  const yi = P.yIdx;
-  const n = rows.length;
-  const lap = Boolean(P.laplace);
-  const n1 = rows.filter((r) => r[yi] === 1).length;
-  const n0 = n - n1;
-  const p1 = n1 / n;
-  const p0 = n0 / n;
-  let s1 = p1;
-  let s0 = p0;
-  const rv = [`Priors: P(1) = ${n1}/${n} = ${d(p1)}, P(0) = ${n0}/${n} = ${d(p0)}.`];
-  const lk: Q4Step[] = [];
-  for (const [name, idx, val] of P.query) {
-    const K = new Set(rows.map((r) => r[idx])).size;
-    const c1 = rows.filter((r) => r[idx] === val && r[yi] === 1).length;
-    const c0 = rows.filter((r) => r[idx] === val && r[yi] === 0).length;
-    const l1 = lap ? (c1 + 1) / (n1 + K) : c1 / n1;
-    const l0 = lap ? (c0 + 1) / (n0 + K) : c0 / n0;
-    s1 *= l1;
-    s0 *= l0;
-    const t1 = lap ? `(${c1} + 1)/(${n1} + ${K})` : `${c1}/${n1}`;
-    const t0 = lap ? `(${c0} + 1)/(${n0} + ${K})` : `${c0}/${n0}`;
-    lk.push(step(`l1-${idx}`, `P(${name} = ${val} | 1)`, N(l1), "Likelihoods"), step(`l0-${idx}`, `P(${name} = ${val} | 0)`, N(l0), "Likelihoods"));
-    rv.push(`P(${name} = ${val} | 1) = ${t1} = ${d(l1)}. P(${name} = ${val} | 0) = ${t0} = ${d(l0)}.`);
-  }
-  const post = s1 / (s1 + s0);
-  const cls = s1 > s0 ? 1 : 0;
-  const q = P.query.map(([a, , c]) => `${a} = ${c}`).join(", ");
-  const intro =
-    `Use all ${n} rows to train a Naive Bayes classifier for ${P.yName}. Classify a new record with ${q}. ` +
-    (lap
-      ? "Apply Laplace (add-one) smoothing to every likelihood: P(v | c) = (count + 1) / (n_c + K), where K is the number of values the feature can take."
-      : "Use plain counts (no smoothing).");
+  const n = P.rows.length;
+  const y = P.rows.map((r) => (r[P.yIdx] === 1 ? 1 : -1));
+  const hx = P.rows.map(P.h);
+  const wrong = y.map((v, i) => (v !== hx[i] ? i + 1 : 0)).filter(Boolean);
+  const w0 = 1 / n;
+  const eps = wrong.length * w0;
+  const alpha = 0.5 * Math.log((1 - eps) / eps);
+  const wc = w0 * Math.exp(-alpha);
+  const ww = w0 * Math.exp(alpha);
+  const Z = (n - wrong.length) * wc + wrong.length * ww;
+  const nc = wc / Z;
+  const nw = ww / Z;
+  const share = wrong.length * nw;
+  const table = P.rows.map((_, i) => `Obs ${i + 1}: y = ${y[i] === 1 ? "+1" : "−1"}, h = ${hx[i] === 1 ? "+1" : "−1"}${y[i] !== hx[i] ? " (wrong)" : ""}`).join("; ");
   return {
     letter: "H",
-    title: "Naive Bayes classifier",
-    intro: [intro],
+    title: "AdaBoost (one boosting round)",
+    intro: [
+      `Use the first ${n} rows of the table. Code ${P.yName} = 1 as y = +1 and ${P.yName} = 0 as y = −1. Every row starts with weight wᵢ = 1/${n}. The first weak learner is the stump ${P.stump}.`,
+      "Use the slide formulas: εₘ = Σ wᵢ·I(yᵢ ≠ hₘ(xᵢ)), αₘ = ½ ln((1 − εₘ)/εₘ), and wᵢ ← wᵢ·exp(−αₘ·yᵢ·hₘ(xᵢ)), then divide every weight by their sum Z so they add to 1.",
+    ],
     parts: [
-      part(`${pre}-h-a`, "(a) Priors", 4, "Compute the two class priors.", [step("p1", `P(${P.yName} = 1) = n1 / n`, N(p1)), step("p0", `P(${P.yName} = 0) = n0 / n`, N(p0))], [rv[0]]),
-      part(`${pre}-h-b`, "(b) Likelihoods", 8, "Compute each feature likelihood for both classes.", lk, rv.slice(1), [
-        "Count inside each class only: the denominator is the number of rows in that class.",
-        lap ? "With Laplace smoothing add 1 to the count and K to the denominator. It stops a zero count wiping out a class." : "If any count is 0, that class score becomes 0. Say so: smoothing would fix it.",
-      ]),
+      part(
+        `${pre}-h-a`,
+        "(a) Error and learner weight",
+        10,
+        "Apply the stump to each row, list the misclassified observations, then compute ε and α.",
+        [
+          step("wrong", "Observation numbers the stump gets wrong", S(wrong.join(",")), undefined, "3, 6"),
+          step("eps", "ε = Σ wᵢ over the wrong rows", N(eps)),
+          step("alpha", "α = ½ ln((1 − ε)/ε)", N(alpha)),
+        ],
+        [table + ".", `${wrong.length} of ${n} rows are wrong, each with weight 1/${n}, so ε = ${wrong.length}/${n} = ${d(eps)}. α = ½ ln(${d(1 - eps)}/${d(eps)}) = ½ ln(${d((1 - eps) / eps, 6)}) = ${d(alpha, 6)}.`],
+        [
+          "Write y and h(x) side by side for every row. A row is wrong when they differ.",
+          "With equal starting weights, ε is just (number wrong) / n.",
+          "Use the natural log. A smaller ε gives a larger α, so a better learner gets a louder vote.",
+        ],
+      ),
+      part(
+        `${pre}-h-b`,
+        "(b) Update the weights",
+        10,
+        "Update every weight with wᵢ·exp(−α·yᵢ·hᵢ), then normalise.",
+        [
+          step("wc", "Correct row: wᵢ·exp(−α) (y·h = +1)", N(wc)),
+          step("ww", "Wrong row: wᵢ·exp(+α) (y·h = −1)", N(ww)),
+          step("z", "Z = sum of all updated weights", N(Z)),
+          step("nc", "Normalised weight of a correct row = wᵢ·exp(−α) / Z", N(nc)),
+          step("nw", "Normalised weight of a wrong row = wᵢ·exp(α) / Z", N(nw)),
+        ],
+        [
+          `Correct rows: (1/${n})·e^(−${f6(alpha)}) = ${d(wc, 6)}. Wrong rows: (1/${n})·e^(${f6(alpha)}) = ${d(ww, 6)}.`,
+          `Z = ${n - wrong.length} × ${f6(wc)} + ${wrong.length} × ${f6(ww)} = ${d(Z, 6)}. After dividing by Z: correct rows ${d(nc)}, wrong rows ${d(nw)}.`,
+        ],
+        ["For a correct row y·h = +1, so the exponent is −α and the weight shrinks.", "For a wrong row y·h = −1, so the exponent is +α and the weight grows.", "Normalise last. Check that all eight weights add to 1."],
+      ),
       part(
         `${pre}-h-c`,
-        "(c) Scores, posterior and class",
-        13,
-        "Multiply the prior by the likelihoods for each class, normalise, and choose the class.",
+        "(c) What the next learner sees",
+        5,
+        "Find the total weight now carried by the misclassified rows, and say which rows the next learner will focus on.",
         [
-          step("s1", "Score(1) = P(1) × Π P(feature | 1)", { value: f6(s1), mode: "num" }),
-          step("s0", "Score(0) = P(0) × Π P(feature | 0)", { value: f6(s0), mode: "num" }),
-          step("post", "P(1 | record) = Score(1) / [Score(1) + Score(0)]", N(post)),
-          step("cls", "Predicted class", T(`${cls}|class ${cls}|${P.labels[cls]}`), undefined, "0 or 1"),
+          step("share", "Total normalised weight on the wrong rows", N(share)),
+          step("focus", "Observation numbers the next learner focuses on", S(wrong.join(",")), undefined, "3, 6"),
         ],
-        [`Score(1) = ${f6(s1)}. Score(0) = ${f6(s0)}. P(1 | record) = ${f6(s1)} / ${f6(s1 + s0)} = ${d(post)}. Predict ${cls} (${P.labels[cls]}).`],
-        ["Scores are small. Keep six decimals, then normalise so the two posteriors add to 1."],
+        [
+          `The wrong rows now carry ${wrong.length} × ${d(nw)} = ${d(share)} of the total weight, up from ${d(eps)}. AdaBoost always lifts them to exactly half, so the next stump must fix observations ${wrong.join(", ")} to beat chance.`,
+        ],
       ),
     ],
   };
 }
 
-/* I. k-nearest neighbours */
-export type IParams = { x1Desc: string; x2Desc: string; pts: [number, number, number][]; q: [number, number]; yName: string; labels: Labels };
+/* I. Gradient boosting (one round, squared loss) */
+export type IParams = { x: number[]; y: number[]; xName: string; yName: string; t: number; nu: number };
 export function optI(P: IParams, pre: string): Q4Option {
-  const { pts, q } = P;
-  const ds = pts.map((p, i) => ({ dist: Math.hypot(p[0] - q[0], p[1] - q[1]), i: i + 1, y: p[2] }));
-  const near = [...ds].sort((a, b) => Math.round(a.dist * 1e12) - Math.round(b.dist * 1e12) || a.i - b.i).slice(0, 3);
-  const votes = sum(near.map((t) => t.y));
-  const cls = votes >= 2 ? 1 : 0;
-  const st = ds.map((t) =>
-    step(`d${t.i}`, `d(q, Obs ${t.i}) = √[(${g(pts[t.i - 1][0])} − ${g(q[0])})² + (${g(pts[t.i - 1][1])} − ${g(q[1])})²]`, N(t.dist), "Distances"),
-  );
+  const { x, y, t, nu } = P;
+  const n = y.length;
+  const F0 = mean(y);
+  const r = y.map((v) => v - F0);
+  const hiIdx = x.map((v, i) => (v >= t ? i : -1)).filter((i) => i >= 0);
+  const loIdx = x.map((v, i) => (v < t ? i : -1)).filter((i) => i >= 0);
+  const gHi = mean(hiIdx.map((i) => r[i]));
+  const gLo = mean(loIdx.map((i) => r[i]));
+  const hv = x.map((v) => (v >= t ? gHi : gLo));
+  const F1 = hv.map((h) => F0 + nu * h);
+  const sse0 = sum(r.map((v) => v * v));
+  const sse1 = sum(y.map((v, i) => (v - F1[i]) ** 2));
+  const pairs = x.map((v, i) => `(${g(v)}, ${g(y[i])})`).join(", ");
   return {
     letter: "I",
-    title: "k-nearest neighbours (k = 3)",
+    title: "Gradient boosting (one round)",
     intro: [
-      `Let x1 = ${P.x1Desc} and x2 = ${P.x2Desc}. Use the first eight rows as the training set. A new record has q = (${g(q[0])}, ${g(q[1])}). Classify it with k = 3 using Euclidean distance and a majority vote. If two distances tie, take the lower observation number first.`,
+      `Predict y = ${P.yName} from x = ${P.xName} for the first ${n} rows: ${pairs}. Use squared loss, so the negative gradient is the residual rᵢ = yᵢ − F₀(xᵢ).`,
+      `Start from F₀(x) = ȳ. The weak learner h₁ is a stump that splits at ${P.xName} ≥ ${g(t)}; each leaf predicts the mean residual of its rows. Update with F₁(x) = F₀(x) + ν·h₁(x), learning rate ν = ${g(nu)}.`,
     ],
     parts: [
-      part(`${pre}-i-a`, "(a) Distances", 12, "Compute the distance from q to each of the eight training rows.", st, [ds.map((t) => `Obs ${t.i}: ${d(t.dist)}`).join("; ") + "."], [
-        "Scale first, then subtract. Square, add, then take the square root.",
-        "Write the label of each row next to its distance.",
-      ]),
+      part(
+        `${pre}-i-a`,
+        "(a) Start model and residuals",
+        8,
+        "Compute F₀ and the residual of every row.",
+        [step("f0", "F₀ = ȳ", N(F0)), ...r.map((v, i) => step(`r${i + 1}`, `r${i + 1} = y${i + 1} − F₀ (y = ${g(y[i])})`, N(v), "Residuals"))],
+        [`F₀ = ${g(sum(y))}/${n} = ${d(F0)}. Residuals: ${r.map((v, i) => `r${i + 1} = ${d(v)}`).join(", ")}.`],
+        ["F₀ is one number for every row: the mean of y.", "The residuals must add to 0. Use that to check."],
+      ),
       part(
         `${pre}-i-b`,
-        "(b) The three nearest",
-        8,
-        "List the three nearest observations and count their votes.",
+        "(b) Fit the stump to the residuals",
+        6,
+        `Split the rows at ${P.xName} ≥ ${g(t)} and compute each leaf value as the mean residual in that leaf.`,
         [
-          step("nn", "Observation numbers of the 3 nearest", S(near.map((t) => t.i).join(",")), undefined, "1, 4, 7"),
-          step("votes", `How many of the 3 have ${P.yName} = 1?`, { value: String(votes), mode: "num" }, undefined, "0 to 3"),
+          step("hi", `Leaf value for ${P.xName} ≥ ${g(t)}`, N(gHi)),
+          step("lo", `Leaf value for ${P.xName} < ${g(t)}`, N(gLo)),
         ],
-        ["Nearest three: " + near.map((t) => `Obs ${t.i} (${d(t.dist)}, label ${t.y})`).join(", ") + `. Votes for 1: ${votes}.`],
+        [
+          `Rows with ${P.xName} ≥ ${g(t)}: ${hiIdx.map((i) => i + 1).join(", ")}. Mean residual = ${d(gHi)}.`,
+          `Rows with ${P.xName} < ${g(t)}: ${loIdx.map((i) => i + 1).join(", ")}. Mean residual = ${d(gLo)}.`,
+        ],
+        ["The stump fits the residuals, not y. That is what makes it boosting."],
       ),
-      part(`${pre}-i-c`, "(c) Predicted class", 5, "State the predicted class.", [step("cls", "Class by majority of the 3", T(`${cls}|class ${cls}|${P.labels[cls]}`), undefined, "0 or 1")], [
-        `${votes} of 3 neighbours are 1, so the prediction is ${cls} (${P.labels[cls]}).`,
-      ]),
+      part(
+        `${pre}-i-c`,
+        "(c) Update and check the error",
+        11,
+        "Compute F₁ for every row, then the sum of squared errors before and after the round.",
+        [
+          ...F1.map((v, i) => step(`f1-${i + 1}`, `F₁(x${i + 1}) = F₀ + ν·h₁(x${i + 1})`, N(v), "Updated predictions")),
+          step("sse0", "SSE before = Σ(yᵢ − F₀)²", N(sse0), "Error"),
+          step("sse1", "SSE after = Σ(yᵢ − F₁(xᵢ))²", N(sse1), "Error"),
+        ],
+        [
+          `F₁ = ${F1.map((v, i) => `${d(v)} (row ${i + 1})`).join(", ")}.`,
+          `SSE falls from ${d(sse0)} to ${d(sse1)}. ν = ${g(nu)} takes only part of the step, which is how the learning rate guards against overfitting.`,
+        ],
+        ["Add ν × the leaf value, not the whole leaf value.", "SSE after must be smaller than SSE before. If it is not, check the signs of the residuals."],
+      ),
     ],
   };
 }
 
-/* J. Linear regression by gradient descent */
-export type JParams = { xDesc: string; yDesc: string; x: number[]; y: number[]; w: number; b: number; eta: number };
+/* J. Ridge regression (one predictor) */
+export type JParams = { x: number[]; y: number[]; xName: string; yName: string; lambda: number; x0: number };
 export function optJ(P: JParams, pre: string): Q4Option {
   const xs = P.x;
   const ys = P.y;
-  const eta = P.eta;
-  let w = P.w;
-  let b = P.b;
-  const st: Q4Step[] = [];
-  const rv: string[] = [];
-  for (let e = 1; e <= 3; e++) {
-    const yh = xs.map((x) => w * x + b);
-    const err = yh.map((v, i) => v - ys[i]);
-    const J = mean(err.map((v) => v * v));
-    const dw = 2 * mean(err.map((v, i) => v * xs[i]));
-    const db = 2 * mean(err);
-    const wn = w - eta * dw;
-    const bn = b - eta * db;
-    const grp = `Epoch ${e}`;
-    st.push(
-      step(`e${e}-j`, "J = (1/n)·Σ(ŷ − y)² with the current w and b", N(J), grp),
-      step(`e${e}-dw`, "∂J/∂w = (2/n)·Σ(ŷ − y)·x", N(dw), grp),
-      step(`e${e}-db`, "∂J/∂b = (2/n)·Σ(ŷ − y)", N(db), grp),
-      step(`e${e}-w`, "w(new) = w − η·∂J/∂w", N(wn), grp),
-      step(`e${e}-b`, "b(new) = b − η·∂J/∂b", N(bn), grp),
-    );
-    rv.push(`Epoch ${e}: ŷ = (${yh.map((v) => d(v)).join(", ")}). J = ${d(J)}, ∂J/∂w = ${d(dw)}, ∂J/∂b = ${d(db)}, w = ${d(wn)}, b = ${d(bn)}.`);
-    w = wn;
-    b = bn;
-  }
-  const Jf = mean(xs.map((x, i) => (w * x + b - ys[i]) ** 2));
-  const y1 = w * xs[0] + b;
-  const pairs = xs.map((x, i) => `(${g(x)}, ${g(ys[i])})`).join(", ");
+  const n = xs.length;
+  const lam = P.lambda;
+  const xb = mean(xs);
+  const yb = mean(ys);
+  const sxx = sum(xs.map((v) => (v - xb) ** 2));
+  const sxy = sum(xs.map((v, i) => (v - xb) * (ys[i] - yb)));
+  const bO = sxy / sxx;
+  const bR = sxy / (sxx + lam);
+  const shrink = 1 - bR / bO;
+  const aR = yb - bR * xb;
+  const yp = aR + bR * P.x0;
+  const pairs = xs.map((v, i) => `(${g(v)}, ${g(ys[i])})`).join(", ");
   return {
     letter: "J",
-    title: "Linear regression by gradient descent",
+    title: "Ridge regression",
     intro: [
-      `Fit ŷ = w·x + b to the first four rows with x = ${P.xDesc} and y = ${P.yDesc}. The pairs are ${pairs}. Start at w = ${g(P.w)}, b = ${g(P.b)} with η = ${g(eta)}. Use full-batch gradient descent on J = (1/n)Σ(ŷ − y)² for three epochs.`,
+      `Fit y = a + b·x with y = ${P.yName} and x = ${P.xName} for the first ${n} rows: ${pairs}. Use ridge regression with λ = ${g(lam)}: minimise Σ(yᵢ − a − b·xᵢ)² + λ·b². The intercept a is not penalised.`,
+      "For one predictor this gives b(ridge) = Sxy / (Sxx + λ) and a = ȳ − b·x̄. With λ = 0 it is ordinary least squares.",
     ],
     parts: [
-      part(`${pre}-j-a`, "(a) Three epochs", 20, "For each epoch, compute J, both gradients, and the new w and b.", st, rv, [
-        "Predict all four rows first, then form the errors ŷ − y. Every quantity uses those same errors.",
-        "The 2/n comes from the square in J. Do not drop it.",
-        "Update w and b together from the old values.",
+      part(
+        `${pre}-j-a`,
+        "(a) Means and sums",
+        8,
+        "Compute x̄, ȳ, Sxx and Sxy.",
+        [step("xb", "x̄ = Σx / n", N(xb)), step("yb", "ȳ = Σy / n", N(yb)), step("sxx", "Sxx = Σ(xi − x̄)²", N(sxx)), step("sxy", "Sxy = Σ(xi − x̄)(yi − ȳ)", N(sxy))],
+        [`x̄ = ${g(sum(xs))}/${n} = ${d(xb)}. ȳ = ${g(sum(ys))}/${n} = ${d(yb)}. Sxx = ${d(sxx)}. Sxy = ${d(sxy)}.`],
+        ["These are the same sums as least squares. Ridge only changes the slope formula."],
+      ),
+      part(
+        `${pre}-j-b`,
+        "(b) Ordinary and ridge slopes",
+        10,
+        `Compute the least squares slope, the ridge slope with λ = ${g(lam)}, and how much ridge shrank it.`,
+        [
+          step("bo", "b(OLS) = Sxy / Sxx", N(bO)),
+          step("br", "b(ridge) = Sxy / (Sxx + λ)", N(bR)),
+          step("sh", "Shrinkage = 1 − b(ridge) / b(OLS)", N(shrink)),
+        ],
+        [
+          `b(OLS) = ${d(sxy)} / ${d(sxx)} = ${d(bO, 6)}. b(ridge) = ${d(sxy)} / (${d(sxx)} + ${g(lam)}) = ${d(bR, 6)}.`,
+          `Ridge pulls the slope ${(shrink * 100).toFixed(2)}% toward 0. A larger λ shrinks it more; λ = 0 gives back least squares.`,
+        ],
+        ["λ is added to Sxx only, in the denominator.", "The sign of the slope never flips. Ridge only makes it smaller in size."],
+      ),
+      part(
+        `${pre}-j-c`,
+        "(c) Intercept and prediction",
+        7,
+        `Compute the ridge intercept and predict y at x = ${g(P.x0)}.`,
+        [step("ar", "a(ridge) = ȳ − b(ridge)·x̄", N(aR)), step("yp", `ŷ = a + b·x at x = ${g(P.x0)}`, N(yp))],
+        [`a = ${d(yb)} − (${d(bR, 6)})(${d(xb)}) = ${d(aR, 6)}. At x = ${g(P.x0)}, ŷ = ${d(aR)} ${bR >= 0 ? "+" : "−"} ${d(Math.abs(bR))} × ${g(P.x0)} = ${d(yp)}.`],
+      ),
+    ],
+  };
+}
+
+/* K. K-means in two dimensions (as in the slides) */
+export type KParams = { x1Desc: string; x2Desc: string; pts: [number, number][]; c1Obs: number; c2Obs: number };
+export function optK(P: KParams, pre: string): Q4Option {
+  const pts = P.pts;
+  const dist = (p: number[], c: number[]) => Math.hypot(p[0] - c[0], p[1] - c[1]);
+  const cen = (ids: number[]) => [mean(ids.map((i) => pts[i - 1][0])), mean(ids.map((i) => pts[i - 1][1]))];
+  let c1 = [...pts[P.c1Obs - 1]];
+  let c2 = [...pts[P.c2Obs - 1]];
+  const hist: { c1: number[]; c2: number[]; m1: number[]; m2: number[]; d: [number, number][] }[] = [];
+  for (let it = 1; it <= 3; it++) {
+    const dd = pts.map((p) => [dist(p, c1), dist(p, c2)] as [number, number]);
+    const a = dd.map((v, i) => (v[0] <= v[1] ? i + 1 : 0)).filter(Boolean);
+    const b = pts.map((_, i) => i + 1).filter((i) => !a.includes(i));
+    const m1 = cen(a);
+    const m2 = cen(b);
+    hist.push({ c1: a, c2: b, m1, m2, d: dd });
+    c1 = m1;
+    c2 = m2;
+  }
+  const c10 = pts[P.c1Obs - 1];
+  const c20 = pts[P.c2Obs - 1];
+  const h1 = hist[0];
+  const st1: Q4Step[] = [];
+  pts.forEach((p, i) => {
+    const grp = `Iteration 1 · Obs ${i + 1} · (${g(p[0])}, ${g(p[1])})`;
+    st1.push(
+      step(`i1-o${i + 1}-d1`, `d to C1 = √[(${g(p[0])} − ${g(c10[0])})² + (${g(p[1])} − ${g(c10[1])})²]`, N(h1.d[i][0]), grp),
+      step(`i1-o${i + 1}-d2`, `d to C2 = √[(${g(p[0])} − ${g(c20[0])})² + (${g(p[1])} − ${g(c20[1])})²]`, N(h1.d[i][1]), grp),
+      step(`i1-o${i + 1}-c`, "Nearer centroid (a tie goes to C1)", N(h1.c1.includes(i + 1) ? 1 : 2), grp, "1 or 2"),
+    );
+  });
+  const cenSteps = (k: number, h: (typeof hist)[number], grp: string) => [
+    step(`i${k}-m1x`, "New C1, x1 = mean x1 of cluster 1", N(h.m1[0]), grp),
+    step(`i${k}-m1y`, "New C1, x2 = mean x2 of cluster 1", N(h.m1[1]), grp),
+    step(`i${k}-m2x`, "New C2, x1 = mean x1 of cluster 2", N(h.m2[0]), grp),
+    step(`i${k}-m2y`, "New C2, x2 = mean x2 of cluster 2", N(h.m2[1]), grp),
+  ];
+  const h2 = hist[1];
+  const h3 = hist[2];
+  const same = (p: number[], q: number[]) => p.join() === q.join();
+  const moved = h1.c1.filter((i) => !h2.c1.includes(i)).concat(h2.c1.filter((i) => !h1.c1.includes(i)));
+  const cl = (h: (typeof hist)[number]) => `C1 = {${h.c1.join(", ")}}, centroid (${d(h.m1[0])}, ${d(h.m1[1])}); C2 = {${h.c2.join(", ")}}, centroid (${d(h.m2[0])}, ${d(h.m2[1])})`;
+  return {
+    letter: "K",
+    title: "K-means in two dimensions",
+    intro: [
+      `Let x1 = ${P.x1Desc} and x2 = ${P.x2Desc} for the first eight rows: ${pts.map((p, i) => `Obs ${i + 1} (${g(p[0])}, ${g(p[1])})`).join(", ")}.`,
+      `Use K = 2 with starting centroids C1 = Obs ${P.c1Obs} (${g(c10[0])}, ${g(c10[1])}) and C2 = Obs ${P.c2Obs} (${g(c20[0])}, ${g(c20[1])}), as in the slide example. Use straight-line (Euclidean) distance, put a tie in C1, and replace each centroid by the mean of its points. Run three iterations.`,
+    ],
+    parts: [
+      part(`${pre}-k-a`, "(a) Iteration 1 in full", 13, "Compute both distances for every observation, assign it, then compute the new centroids.", [...st1, ...cenSteps(1, h1, "Iteration 1 · new centroids")], [
+        pts.map((_, i) => `Obs ${i + 1}: ${d(h1.d[i][0])} vs ${d(h1.d[i][1])} → C${h1.c1.includes(i + 1) ? 1 : 2}`).join("; ") + ".",
+        `Iteration 1: ${cl(h1)}.`,
+      ], [
+        "Square both differences, add, then take the square root.",
+        "Average x1 and x2 separately to get each new centroid.",
+        "The starting centroids are data points, so each of those two rows has distance 0 to its own centroid.",
       ]),
-      part(`${pre}-j-b`, "(b) Result", 5, "With the final w and b, compute J again and predict y for observation 1.", [step("jf", "J after three updates", N(Jf)), step("y1", "ŷ for observation 1", N(y1))], [
-        `Final w = ${d(w)}, b = ${d(b)}. J = ${d(Jf)}, lower than the starting J. Observation 1: ŷ = ${d(y1)} against y = ${g(ys[0])}.`,
+      part(
+        `${pre}-k-b`,
+        "(b) Iteration 2",
+        7,
+        "Reassign every point to the nearer new centroid and recompute both centroids.",
+        [
+          step("i2-c1", "C1 observation numbers", S(h2.c1.join(",")), "Iteration 2", "2, 3, 4"),
+          step("i2-c2", "C2 observation numbers", S(h2.c2.join(",")), "Iteration 2", "1, 5, 6"),
+          ...cenSteps(2, h2, "Iteration 2"),
+        ],
+        [`Iteration 2: ${cl(h2)}.${moved.length ? ` Observation ${moved.join(", ")} changed cluster.` : ""}`],
+        ["Use the centroids from iteration 1, not the starting points."],
+      ),
+      part(
+        `${pre}-k-c`,
+        "(c) Iteration 3 and convergence",
+        5,
+        "Run iteration 3 and say whether the clusters changed between iterations 2 and 3.",
+        [
+          step("i3-c1", "C1 observation numbers in iteration 3", S(h3.c1.join(",")), undefined, "2, 3, 4"),
+          step("chg", "Did the clusters change between iterations 2 and 3? (yes or no)", T(same(h2.c1, h3.c1) ? "no|n" : "yes|y"), undefined, "yes or no"),
+        ],
+        [`Iteration 3: ${cl(h3)}. ${same(h2.c1, h3.c1) ? "Nothing changed, so the algorithm has converged and the centroids stay put." : "The clusters still changed."}`],
+      ),
+    ],
+  };
+}
+
+/* L. Activation functions on one neuron */
+export type LParams = { x1Desc: string; x2Desc: string; a: { label: string; x1: number; x2: number }; b: { label: string; x1: number; x2: number }; w1: number; w2: number; bias: number; leak: number };
+export function optL(P: LParams, pre: string): Q4Option {
+  const z = (r: { x1: number; x2: number }) => P.w1 * r.x1 + P.w2 * r.x2 + P.bias;
+  const zA = z(P.a);
+  const zB = z(P.b);
+  const act = (v: number) => ({ s: sig(v), t: Math.tanh(v), r: Math.max(0, v), l: v > 0 ? v : P.leak * v });
+  const A = act(zA);
+  const B = act(zB);
+  const dsA = A.s * (1 - A.s);
+  const dtA = 1 - A.t * A.t;
+  const larger = dtA > dsA ? "tanh" : "sigmoid";
+  const actSteps = (tag: string, v: ReturnType<typeof act>, grp: string) => [
+    step(`${tag}-s`, "Sigmoid σ(z) = 1 / (1 + e^(−z))", N(v.s), grp),
+    step(`${tag}-t`, "tanh(z) = (e^z − e^(−z)) / (e^z + e^(−z))", N(v.t), grp),
+    step(`${tag}-r`, "ReLU(z) = max(0, z)", N(v.r), grp),
+    step(`${tag}-l`, `Leaky ReLU(z) = z if z > 0, otherwise ${g(P.leak)}·z`, N(v.l), grp),
+  ];
+  const show = (lab: string, zz: number, v: ReturnType<typeof act>) =>
+    `${lab}: z = ${d(zz)}. σ = ${d(v.s)}, tanh = ${d(v.t)}, ReLU = ${d(v.r)}, Leaky ReLU = ${d(v.l)}.`;
+  return {
+    letter: "L",
+    title: "Activation functions on one neuron",
+    intro: [
+      `One neuron takes x1 = ${P.x1Desc} and x2 = ${P.x2Desc} with weights w1 = ${g(P.w1)}, w2 = ${g(P.w2)} and bias b = ${g(P.bias)}, so z = w1·x1 + w2·x2 + b.`,
+      `Record A is ${P.a.label}: x = (${g(P.a.x1)}, ${g(P.a.x2)}). Record B is ${P.b.label}: x = (${g(P.b.x1)}, ${g(P.b.x2)}). Leaky ReLU uses α = ${g(P.leak)}.`,
+    ],
+    parts: [
+      part(`${pre}-l-a`, "(a) Weighted sums", 4, "Compute z for both records.", [step("za", "z for record A", N(zA)), step("zb", "z for record B", N(zB))], [
+        `A: (${g(P.w1)})(${g(P.a.x1)}) + (${g(P.w2)})(${g(P.a.x2)}) + (${g(P.bias)}) = ${d(zA, 6)}. B: (${g(P.w1)})(${g(P.b.x1)}) + (${g(P.w2)})(${g(P.b.x2)}) + (${g(P.bias)}) = ${d(zB, 6)}.`,
       ]),
+      part(`${pre}-l-b`, "(b) Four activations", 12, "Apply sigmoid, tanh, ReLU and Leaky ReLU to both z values.", [...actSteps("a", A, "Record A"), ...actSteps("b", B, "Record B")], [show("A", zA, A), show("B", zB, B)], [
+        "Sigmoid lies between 0 and 1. tanh lies between −1 and 1 and has the same sign as z.",
+        "For a negative z, ReLU is 0 and Leaky ReLU is α·z, a small negative number.",
+      ]),
+      part(
+        `${pre}-l-c`,
+        "(c) Gradients",
+        9,
+        "Compute the sigmoid and tanh gradients at record A, then the ReLU and Leaky ReLU gradients at record B. Say which activation stops learning on record B.",
+        [
+          step("dsa", "σ′(z) = σ(z)·(1 − σ(z)) at A", N(dsA)),
+          step("dta", "tanh′(z) = 1 − tanh²(z) at A", N(dtA)),
+          step("big", "Which gradient is larger at A? (sigmoid or tanh)", T(larger), undefined, "sigmoid or tanh"),
+          step("drb", "ReLU′(z) at B", N(0)),
+          step("dlb", "Leaky ReLU′(z) at B", N(P.leak)),
+          step("dead", "Which activation gives no gradient at B?", T("relu"), undefined, "Activation name"),
+        ],
+        [
+          `At A: σ′ = ${d(A.s, 6)} × ${d(1 - A.s, 6)} = ${d(dsA)}; tanh′ = 1 − ${d(A.t, 6)}² = ${d(dtA)}. ${larger === "tanh" ? "tanh" : "Sigmoid"} has the larger gradient, which is why the slides say tanh is steeper near 0 and learns faster.`,
+          `At B, z < 0, so ReLU′ = 0 and the weights get no update from this record: this is the dying ReLU problem. Leaky ReLU′ = ${g(P.leak)}, so learning continues.`,
+        ],
+        ["Sigmoid's gradient is never above 0.25. tanh's peaks at 1 when z = 0.", "ReLU's gradient is 1 for z > 0 and 0 for z < 0."],
+      ),
     ],
   };
 }
