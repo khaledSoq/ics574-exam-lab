@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  pages: write
 
 concurrency:
   group: pages
@@ -31,9 +32,14 @@ jobs:
           rm -rf site && cp -r .vercel/output/static site
           sed -e 's#href="/favicon.svg"#href="/ics574-exam-lab/favicon.svg"#' -e 's#"/__grok/#"/ics574-exam-lab/__grok/#g' page.html > site/index.html
           cp site/index.html site/404.html
+          echo "$GITHUB_SHA" > site/version.txt
           touch site/.nojekyll
       - uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./site
           publish_branch: gh-pages
+      - name: Ask Pages to rebuild from gh-pages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds"
