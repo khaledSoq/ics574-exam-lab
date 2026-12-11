@@ -37,7 +37,7 @@ export function OptionView({ option }: { option: Q4Option }) {
   );
 }
 
-export const LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"] as const;
+export const LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"] as const;
 export type Letter = (typeof LETTERS)[number];
 
 export const MODEL_NAMES: Record<Letter, string> = {
@@ -48,9 +48,11 @@ export const MODEL_NAMES: Record<Letter, string> = {
   E: "Decision tree",
   F: "SVM",
   G: "PCA",
-  H: "Naive Bayes",
-  I: "KNN",
-  J: "Linear GD",
+  H: "AdaBoost",
+  I: "Gradient boosting",
+  J: "Ridge",
+  K: "K-means 2D",
+  L: "Activations",
 };
 
 export function OptionTabs({ value, onChange, letters = LETTERS }: { value: Letter; onChange: (l: Letter) => void; letters?: readonly Letter[] }) {

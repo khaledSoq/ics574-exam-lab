@@ -7,7 +7,7 @@ export function MedChainExam() {
   return (
     <div>
       <Callout>
-        MedChain moves temperature-sensitive vaccines in refrigerated vans. A high thermal risk score, and Spoiled = 1, means the hospital dock rejected the batch. The aim is less spoilage without slowing delivery. This is the mock paper: same four questions, new nouns. Options C to J are extra calculation practice on the same eight rows.
+        MedChain moves temperature-sensitive vaccines in refrigerated vans. A high thermal risk score, and Spoiled = 1, means the hospital dock rejected the batch. The aim is less spoilage without slowing delivery. This is the mock paper: same four questions, new nouns. Options C to L are extra calculation practice on the same eight rows.
       </Callout>
 
       <Section id="med-q1" kicker="Question 1" title="Data and planning" marks="25">

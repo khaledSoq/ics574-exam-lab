@@ -131,7 +131,7 @@ function Home() {
       </header>
 
       <p className="mt-4 text-sm text-muted">
-        Four papers, one method. CityLoop is the doctor’s paper, MedChain is the mock, and FreshCart and CareLab are new practice papers. Every Question 4 has Options A to J. Open a hint before you write. Open the model answer when you want to mark it. Notes stay in this browser, so the link is safe to share.
+        Four papers, one method. CityLoop is the doctor’s paper, MedChain is the mock, and FreshCart and CareLab are new practice papers. Every Question 4 has Options A to L, one for each model in the slides. Open a hint before you write. Open the model answer when you want to mark it. Notes stay in this browser, so the link is safe to share.
       </p>
 
       <section className="mt-5 rounded-2xl border border-line bg-card p-4">

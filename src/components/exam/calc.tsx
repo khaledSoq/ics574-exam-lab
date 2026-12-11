@@ -9,7 +9,7 @@ function pick(list: Q4Option[], letter: Letter) {
   return found ? <OptionView key={letter} option={found} /> : null;
 }
 
-/** Question 4 for a paper whose ten options all come from the engine. */
+/** Question 4 for a paper whose options all come from the engine. */
 export function PaperCalculations({ options, note }: { options: Q4Option[]; note: string }) {
   const [option, setOption] = useState<Letter>("A");
   return (
@@ -125,7 +125,7 @@ export function CityCalculations() {
   return (
     <div className="flex flex-col gap-4">
       <Callout>
-        Answer either Option A or Option B. Both options carry 25 marks. Show the first iteration in full. Keep at least six decimal places in intermediate calculations and report results to four decimal places. The doctor’s paper has A and B only. Options C to J are extra practice on the same table, in case another model appears.
+        Answer either Option A or Option B. Both options carry 25 marks. Show the first iteration in full. Keep at least six decimal places in intermediate calculations and report results to four decimal places. The doctor’s paper has A and B only. Options C to L are extra practice on the same table, covering every model in the slides.
       </Callout>
       <OptionTabs value={option} onChange={setOption} />
       {option === "A" ? <CityLogistic /> : option === "B" ? <CityKMeans /> : pick(cityExtra, option)}
@@ -301,7 +301,7 @@ export function MedCalculations() {
   return (
     <div className="flex flex-col gap-4">
       <Callout>
-        Complete your assigned option. Options C to J are the other calculation models on this same table. Retain at least 6 decimal places in intermediate steps and round final reported numbers to 4 decimal places.
+        Complete your assigned option. Options C to L are the other calculation models from the slides, on this same table. Retain at least 6 decimal places in intermediate steps and round final reported numbers to 4 decimal places.
       </Callout>
       <OptionTabs value={option} onChange={setOption} />
       {option === "A" && <MedLogistic />}
@@ -310,7 +310,7 @@ export function MedCalculations() {
       {option === "D" && <MedOls />}
       {option === "E" && <MedTree />}
       {option === "F" && <MedSvm />}
-      {"GHIJ".includes(option) && pick(medExtra, option)}
+      {"GHIJKL".includes(option) && pick(medExtra, option)}
     </div>
   );
 }

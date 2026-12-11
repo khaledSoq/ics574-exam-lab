@@ -14,7 +14,7 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "Practice ICS 574 Big Data Analytics: the CityLoop paper, the MedChain mock and two new practice papers, with Options A to J, playbook hints, model answers and drawing boards.",
+          "Practice ICS 574 Big Data Analytics: the CityLoop paper, the MedChain mock and two new practice papers, with Options A to L, playbook hints, model answers and drawing boards.",
       },
       { name: "theme-color", content: "#f3eee4" },
     ],
