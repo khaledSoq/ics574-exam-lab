@@ -1,6 +1,25 @@
 import { useState } from "react";
+import { cityExtra, medExtra } from "@/data/q4";
+import { OptionTabs, OptionView, type Letter, type Q4Option } from "./options";
 import { FormulaRun, Notes, num, seq, setOf, text, type FormulaStep } from "./practice";
 import { Bullet, Callout, Hint, Part, Prompt, Reveal } from "./ui";
+
+function pick(list: Q4Option[], letter: Letter) {
+  const found = list.find((o) => o.letter === letter);
+  return found ? <OptionView key={letter} option={found} /> : null;
+}
+
+/** Question 4 for a paper whose ten options all come from the engine. */
+export function PaperCalculations({ options, note }: { options: Q4Option[]; note: string }) {
+  const [option, setOption] = useState<Letter>("A");
+  return (
+    <div className="flex flex-col gap-4">
+      <Callout>{note}</Callout>
+      <OptionTabs value={option} onChange={setOption} />
+      {pick(options, option)}
+    </div>
+  );
+}
 
 const logisticEq = {
   z: "z = w·x + b",
@@ -102,25 +121,14 @@ const cityDistances = [
 }));
 
 export function CityCalculations() {
-  const [option, setOption] = useState<"A" | "B">("A");
+  const [option, setOption] = useState<Letter>("A");
   return (
     <div className="flex flex-col gap-4">
       <Callout>
-        Answer either Option A or Option B. Both options carry 25 marks. Show the first iteration in full. You may use the lines below to record each result. Keep at least six decimal places in intermediate calculations and report results to four decimal places.
+        Answer either Option A or Option B. Both options carry 25 marks. Show the first iteration in full. Keep at least six decimal places in intermediate calculations and report results to four decimal places. The doctor’s paper has A and B only. Options C to J are extra practice on the same table, in case another model appears.
       </Callout>
-      <div className="grid grid-cols-2 gap-2">
-        {(["A", "B"] as const).map((item) => (
-          <button
-            key={item}
-            type="button"
-            className={`min-h-11 rounded-full px-3 text-sm font-semibold ${option === item ? "bg-pine text-paper" : "border border-line bg-card"}`}
-            onClick={() => setOption(item)}
-          >
-            Option {item}
-          </button>
-        ))}
-      </div>
-      {option === "A" ? <CityLogistic /> : <CityKMeans />}
+      <OptionTabs value={option} onChange={setOption} />
+      {option === "A" ? <CityLogistic /> : option === "B" ? <CityKMeans /> : pick(cityExtra, option)}
     </div>
   );
 }
@@ -288,34 +296,21 @@ const medIter2 = [
   right: `|x − μ2| = |${row.xi} − μ2|`,
 }));
 
-const options = ["A", "B", "C", "D", "E", "F", "G"] as const;
-
 export function MedCalculations() {
-  const [option, setOption] = useState<(typeof options)[number]>("A");
+  const [option, setOption] = useState<Letter>("A");
   return (
     <div className="flex flex-col gap-4">
       <Callout>
-        Complete your assigned option. Options C to G are the other calculation models on this same table. Retain at least 6 decimal places in intermediate steps and round final reported numbers to 4 decimal places.
+        Complete your assigned option. Options C to J are the other calculation models on this same table. Retain at least 6 decimal places in intermediate steps and round final reported numbers to 4 decimal places.
       </Callout>
-      <div className="flex gap-2 overflow-x-auto">
-        {options.map((item) => (
-          <button
-            key={item}
-            type="button"
-            className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${option === item ? "bg-pine text-paper" : "border border-line bg-card"}`}
-            onClick={() => setOption(item)}
-          >
-            Option {item}
-          </button>
-        ))}
-      </div>
+      <OptionTabs value={option} onChange={setOption} />
       {option === "A" && <MedLogistic />}
       {option === "B" && <MedKMeans />}
       {option === "C" && <MedNet />}
       {option === "D" && <MedOls />}
       {option === "E" && <MedTree />}
       {option === "F" && <MedSvm />}
-      {option === "G" && <MedPca />}
+      {"GHIJ".includes(option) && pick(medExtra, option)}
     </div>
   );
 }
@@ -625,55 +620,6 @@ function MedSvm() {
         />
         <Reveal>
           <p>Both products are below 1. Both points are on the correct side and both sit inside the margin.</p>
-        </Reveal>
-      </Part>
-    </div>
-  );
-}
-
-function MedPca() {
-  return (
-    <div className="flex flex-col gap-4">
-      <h3 className="font-display text-lg font-semibold">Option G: PCA projection</h3>
-      <Prompt>
-        Given x1 = BatchWeight_kg (x̄1 = 317.5), x2 = ThermalRiskScore (x̄2 = 5.40), eigenvalues λ1 = 11420.5, λ2 = 7.5, and v1 = (0.9998, −0.0200): (a) centre Obs 1 and Obs 4; (b) project Obs 1 and Obs 4 onto v1; (c) compute the proportion of variance retained by PC1.
-      </Prompt>
-      <Part id="med-g-a" label="(a) Centred vectors">
-        <Prompt>Centre Obs 1 (180, 8.2) and Obs 4 (520, 1.8).</Prompt>
-        <FormulaRun
-          storageKey="med-pca-a"
-          steps={[
-            { key: "a1", group: "Obs 1", eq: "x̃1 = x1 − x̄1", expect: num("-137.5") },
-            { key: "a2", group: "Obs 1", eq: "x̃2 = x2 − x̄2", expect: num("2.8") },
-            { key: "b1", group: "Obs 4", eq: "x̃1 = x1 − x̄1", expect: num("202.5") },
-            { key: "b2", group: "Obs 4", eq: "x̃2 = x2 − x̄2", expect: num("-3.6") },
-          ]}
-        />
-        <Reveal>
-          <p>Obs 1 centred is (−137.50, +2.80). Obs 4 centred is (+202.50, −3.60).</p>
-        </Reveal>
-      </Part>
-      <Part id="med-g-b" label="(b) Projection">
-        <Prompt>Project Obs 1 and Obs 4 onto v1.</Prompt>
-        <FormulaRun
-          storageKey="med-pca-b"
-          steps={[
-            { key: "z1", group: "Obs 1", eq: "z = v11·x̃1 + v12·x̃2", expect: num("-137.5285") },
-            { key: "z4", group: "Obs 4", eq: "z = v11·x̃1 + v12·x̃2", expect: num("202.5315") },
-          ]}
-        />
-        <Reveal>
-          <p>z1 = 0.9998×(−137.50) + (−0.0200)×2.80 = −137.5285. z4 = 0.9998×202.50 + (−0.0200)×(−3.60) = 202.5315.</p>
-        </Reveal>
-      </Part>
-      <Part id="med-g-c" label="(c) Variance retained">
-        <Prompt>Compute the proportion of variance retained by PC1.</Prompt>
-        <FormulaRun
-          storageKey="med-pca-c"
-          steps={[{ key: "var", eq: "λ1 / (λ1 + λ2)", expect: num("0.9993") }]}
-        />
-        <Reveal>
-          <p>11420.5 / 11428.0 = 0.9993, which is 99.93%. Dropping PC2 is justified.</p>
         </Reveal>
       </Part>
     </div>

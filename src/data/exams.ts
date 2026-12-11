@@ -16,7 +16,7 @@ export const cityColumns: DataColumn[] = [
   { key: "rejected", label: "Rejected" },
 ];
 
-export const cityRows: DataRow[] = [
+export const cityRaw: (string | number)[][] = [
   ["C201", "12/11/26", "F11", "Riverside Centre", "Z1", "East", "V04", "Electric van", "P01", "Paper", 120, 8, 1],
   ["C201", "12/11/26", "F11", "Riverside Centre", "Z1", "East", "V04", "Electric van", "G02", "Glass", 90, 2, 0],
   ["C202", "12/11/26", "F12", "Hill Depot", "Z2", "North", "V07", "Diesel truck", "P01", "Paper", 80, 3, 0],
@@ -33,7 +33,9 @@ export const cityRows: DataRow[] = [
   ["C207", "15/11/26", "F13", "Market Hub", "Z1", "East", "V09", "Hybrid truck", "M03", "Metal", 35, 3, 0],
   ["C208", "15/11/26", "F14", "Lakeside Centre", "Z3", "West", "V07", "Diesel truck", "G02", "Glass", 80, 6, 1],
   ["C208", "15/11/26", "F14", "Lakeside Centre", "Z3", "West", "V07", "Diesel truck", "P01", "Paper", 100, 2, 0],
-].map((row) => ({
+];
+
+export const cityRows: DataRow[] = cityRaw.map((row) => ({
   id: row[0],
   date: row[1],
   fid: row[2],
@@ -66,7 +68,7 @@ export const medColumns: DataColumn[] = [
   { key: "spoiled", label: "Spoiled" },
 ];
 
-export const medRows: DataRow[] = [
+export const medRaw: (string | number)[][] = [
   [1, "S501", "2026-11-02", "H01", "Central Hub", "R01", "Riyadh", "F11", "FridgeVan", "D01", "Vaccine", 180, 8.2, 1],
   [2, "S501", "2026-11-02", "H01", "Central Hub", "R01", "Riyadh", "F11", "FridgeVan", "D02", "Insulin", 240, 2.4, 0],
   [3, "S502", "2026-11-03", "H02", "Gulf Hub", "R02", "Eastern", "F22", "HeavyReefer", "D03", "Biologic", 410, 6.5, 1],
@@ -75,7 +77,9 @@ export const medRows: DataRow[] = [
   [6, "S503", "2026-11-04", "H01", "Central Hub", "R01", "Riyadh", "F22", "HeavyReefer", "D02", "Insulin", 290, 3.1, 0],
   [7, "S504", "2026-11-05", "H03", "RedSea Hub", "R03", "Western", "F11", "FridgeVan", "D03", "Biologic", 330, 4.8, 0],
   [8, "S504", "2026-11-05", "H03", "RedSea Hub", "R03", "Western", "F11", "FridgeVan", "D01", "Vaccine", 210, 8.8, 1],
-].map((row) => ({
+];
+
+export const medRows: DataRow[] = medRaw.map((row) => ({
   obs: row[0],
   sid: row[1],
   date: row[2],
