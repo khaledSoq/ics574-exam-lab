@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { usePersist } from "./persist";
 
@@ -180,7 +180,33 @@ export type FormulaStep = {
   eq: string;
   expect: CellExpect;
   placeholder?: string;
+  /** The worked line for this one step, shown under its box on request. */
+  work?: string;
 };
+
+/** A hidden worked line under one answer box. */
+function StepWorking({ step }: { step: FormulaStep }) {
+  const [open, setOpen] = useState(false);
+  const fallback = `Answer: ${step.expect.value.split("|")[0]}`;
+  return (
+    <div className="px-1">
+      <button
+        type="button"
+        aria-expanded={open}
+        className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-pine"
+        onClick={() => setOpen((v) => !v)}
+      >
+        {open ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+        {open ? "Hide working" : "Show working"}
+      </button>
+      {open && (
+        <p className="mt-1 rounded-xl bg-pine-soft px-3 py-2 text-sm leading-relaxed" data-step-work data-expect={step.expect.value} data-mode={step.expect.mode ?? "text"}>
+          {step.work ?? fallback}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function FormulaRun({
   storageKey,
@@ -229,6 +255,7 @@ export function FormulaRun({
                 }`}
               />
             </label>
+            <StepWorking step={step} />
           </div>
         );
       })}
