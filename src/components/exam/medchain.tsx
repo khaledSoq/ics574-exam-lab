@@ -1,3 +1,4 @@
+import { HINT_Q1A, HINT_Q1B, HINT_Q1C, HINT_Q2_DEPS, HINT_Q2_ERD, HINT_Q2_NF, HINT_Q2_UNF, HINT_Q3A, HINT_Q3B, HINT_Q3C } from "@/data/hints";
 import { DiagramBoard } from "./board";
 import { MedCalculations } from "./calc";
 import { Notes } from "./practice";
@@ -15,13 +16,7 @@ export function MedChainExam() {
           <Prompt>Select four useful data items. For each, state the source and how it helps reduce batch spoilage. Use Table 1, external feeds, and operational logs.</Prompt>
           <Hint>
             <Bullet
-              items={[
-                "Same four slots as the playbook. Swap the nouns: outcome is Spoiled, the score is ThermalRiskScore, the place is the hub, the category is the drug.",
-                "Item 1 in the table: the score that sits next to Spoiled = 1. Say it comes from the in-van IoT sensor, and that a live alert can cool the cabin before the batch is lost.",
-                "Item 2 in the table: drug category with hub, so you can see which products and docks fail.",
-                "Item 3 external: weather and traffic joined on dispatch date and region. Heat and delays are not the same fault as a broken compressor.",
-                "Item 4 missing from the table: a spoilage reason code from the dock. The 0/1 flag does not say compressor, door left open, or packaging.",
-              ]}
+              items={HINT_Q1A}
             />
           </Hint>
           <Notes storageKey="med-q1a" placeholder="1. Data item — source — why it reduces spoilage…" />
@@ -38,13 +33,7 @@ export function MedChainExam() {
           <Prompt>Apply Strategy, Measure, Analyse, Report, and Transform to MedChain’s spoilage project.</Prompt>
           <Hint>
             <Bullet
-              items={[
-                "Strategy: cut spoilage (say by 25%) and still hit hospital delivery times. Name dispatch, maintenance, and hub managers.",
-                "Measure: thermal score, drug, hub, fleet, dock reason, weather and traffic. Validate sensor gaps and the 0–10 bound.",
-                "Analyse: logistic regression for spoilage probability, and K-means to split low- and high-risk shipments.",
-                "Report: spoiled kilograms and rates by hub, region, and drug, plus precision and recall against an operational threshold.",
-                "Transform: driver alert when the score crosses the limit, maintenance on the worst reefers, and a model that keeps retraining.",
-              ]}
+              items={HINT_Q1B}
             />
           </Hint>
           <Notes storageKey="med-q1b" placeholder="Strategy: …" />
@@ -62,11 +51,7 @@ export function MedChainExam() {
           <Prompt>Define two ontology classes and one named relationship. Explain the value when systems do not share a schema.</Prompt>
           <Hint>
             <Bullet
-              items={[
-                "Classes are the two nouns you would say out loud: ColdChainShipment and DistributionHub.",
-                "Relationship verb: dispatchedFrom.",
-                "Value: the ERP stores H01, the sensor gateway stores a GPS point, and the hospital portal stores “Central Hub”. One relationship gives them a shared meaning so queries do not depend on matching strings by hand.",
-              ]}
+              items={HINT_Q1C}
             />
           </Hint>
           <Notes storageKey="med-q1c" placeholder="Class 1, class 2, relationship, integration value…" />
@@ -82,14 +67,7 @@ export function MedChainExam() {
           <Prompt>Normalise Table 1 from UNF through 1NF, 2NF, and 3NF. Mark primary keys with * and foreign keys with #. Business rules: Each shipment leaves from one hub and uses one fleet unit. Each hub belongs to one region. A shipment can carry several drugs, but each drug code appears at most once within a shipment. A drug code identifies one drug category. A fleet ID identifies one fleet type. Shipment IDs are unique across the system.</Prompt>
           <Hint>
             <Bullet
-              items={[
-                "Main event is ShipmentID. Repeating child is DrugCode. Bridge measures are weight, thermal risk, and spoiled.",
-                "UNF: shipment attributes, then a brace group for the drug lines.",
-                "1NF: flatten the group. Key is (*ShipmentID, *DrugCode), because a drug appears at most once in a shipment.",
-                "Several drugs per shipment is why the drug lines repeat. Shipment IDs being unique is why ShipmentID alone keys the parent.",
-                "2NF: DrugCategory depends only on DrugCode. Shipment columns depend only on ShipmentID. Leave the three measures on SHIPMENT_BATCH.",
-                "3NF: HubName and RegionID depend on HubID; RegionName depends on RegionID; FleetType depends on FleetID. Extract REGION, HUB, and FLEET.",
-              ]}
+              items={[...HINT_Q2_UNF, ...HINT_Q2_NF]}
             />
           </Hint>
           <Notes storageKey="med-q2a" placeholder="UNF, 1NF, 2NF, 3NF…" />
@@ -124,10 +102,7 @@ export function MedChainExam() {
           <Prompt>Explain one partial dependency removed from 1NF to 2NF, and one transitive dependency removed from 2NF to 3NF.</Prompt>
           <Hint>
             <Bullet
-              items={[
-                "Partial: name an attribute that hangs off only half of (*ShipmentID, *DrugCode). DrugCategory → depends only on DrugCode.",
-                "Transitive: name a non-key that determines another non-key inside SHIPMENT. HubID → HubName and RegionID, and RegionID → RegionName. FleetID → FleetType is the same pattern.",
-              ]}
+              items={HINT_Q2_DEPS}
             />
           </Hint>
           <Notes storageKey="med-q2b" placeholder="Partial: … Transitive: …" />
@@ -140,11 +115,7 @@ export function MedChainExam() {
           <Prompt>Sketch the ERD for the 3NF schema: entities, keys, and cardinalities.</Prompt>
           <Hint>
             <Bullet
-              items={[
-                "Six boxes: REGION, HUB, FLEET, SHIPMENT, DRUG, SHIPMENT_BATCH.",
-                "The * side of each foreign key is 1. The # side is 0..*, except a shipment has at least one batch, so SHIPMENT to SHIPMENT_BATCH is 1 to 1..*.",
-                "Connect parent to child and label the cardinality.",
-              ]}
+              items={HINT_Q2_ERD}
             />
           </Hint>
           <DiagramBoard
@@ -190,14 +161,7 @@ export function MedChainExam() {
           <Prompt>Design Ingest → Store → Compute → Use, plus orchestration. Name one tool per stage and justify it for cold-chain IoT data.</Prompt>
           <Hint>
             <Bullet
-              items={[
-                "Open the full-page board. The only stages are Capture, Ingest, Store, Compute, and Use.",
-                "Tap a stage and type the tool. Link the tools in the order the data moves. The nouns change (thermal readings, spoiled kilograms); the stages do not.",
-                "Kafka ingests a continuous sensor stream without dropping messages.",
-                "MinIO + Iceberg stores raw streams and curated tables, with schema evolution when a sensor firmware changes.",
-                "Spark joins dispatch to weather and trains the spoilage model.",
-                "Superset slices spoiled weight by hub, region, and drug. Airflow runs the schedule and the quality checks.",
-              ]}
+              items={HINT_Q3A}
             />
           </Hint>
           <DiagramBoard
@@ -241,11 +205,7 @@ export function MedChainExam() {
           <Prompt>Analyse total spoiled batch weight (kg) by drug category and distribution hub. Give the fact grain, the additive measure, and two dimensions.</Prompt>
           <Hint>
             <Bullet
-              items={[
-                "Grain: one row per drug batch on a shipment (ShipmentID + DrugCode).",
-                "Additive measure: SpoiledWeight_kg = BatchWeight_kg × Spoiled. Sum it. A 0/1 flag alone is a count, not kilograms.",
-                "Dimensions are the “by” nouns: Dim_Drug (with category) and Dim_Hub (with region, so you can roll up).",
-              ]}
+              items={HINT_Q3B}
             />
           </Hint>
           <Notes storageKey="med-q3b" placeholder="Fact and grain, measure, two dimensions…" />
@@ -259,10 +219,7 @@ export function MedChainExam() {
           <Prompt>Recommend one data-quality check and one data-protection measure, and why each is necessary.</Prompt>
           <Hint>
             <Bullet
-              items={[
-                "Quality: ThermalRiskScore in 0.0–10.0, weight greater than 0, Spoiled in {0, 1}, and real hub and drug keys. A spiked sensor would invent spoilage.",
-                "Protection: TLS and AES-256, plus roles so only inspectors can write Spoiled. The flag is a regulatory record.",
-              ]}
+              items={HINT_Q3C}
             />
           </Hint>
           <Notes storageKey="med-q3c" placeholder="Check and why. Protection and why." />
