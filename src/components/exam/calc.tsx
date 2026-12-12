@@ -54,13 +54,25 @@ function pickWork(map: Record<string, string>, key: string) {
 
 const cityLab = { 1: "rejected", 0: "accepted" };
 const medLab = { 1: "spoiled", 0: "accepted" };
-const cityA = works(optA({ record: "the first material record for C201", recordShort: "C201, first row (Paper)", scoreName: "MoistureIndex", yName: "Rejected", score: 8, y: 1, w: 0.4, b: -0.1, eta: 0.2, labels: cityLab }, "w"));
-const cityB = works(optB({ scoreName: "MoistureIndex", values: cityRaw.slice(0, 8).map((r) => Number(r[11])), m1: 1, m2: 5 }, "w"));
-const medA = works(optA({ record: "Obs 1", recordShort: "Obs 1 (S501, Vaccine)", scoreName: "ThermalRiskScore", yName: "Spoiled", score: 8.2, y: 1, w: 0.4, b: -0.1, eta: 0.25, labels: medLab }, "w"));
-const medC = works(optC({ record: "Obs 1", x1Desc: "BatchWeight_kg / 1000", x2Desc: "ThermalRiskScore / 10", x1: 0.18, x2: 0.82, y: 1, w1: 0.2, w2: 0.5, bh: 0.1, w3: 0.7, bo: -0.1, eta: 0.5 }, "w"));
-const medD = works(optD({ x: medRaw.map((r) => Number(r[12])), y: medRaw.map((r) => Number(r[11])), xName: "ThermalRiskScore", yName: "BatchWeight_kg", x0: 5, obs: 1 }, "w"));
-const medE = works(optE({ rows: medRaw, yIdx: 13, yName: "Spoiled", features: [["DrugCategory", 10], ["FleetType", 8]] }, "w"));
-const medF = works(optF({ x1Desc: "BatchWeight_kg / 1000", x2Desc: "ThermalRiskScore / 10", pos: "Spoiled", neg: "Accepted", w: [1.2, 4.5], b: -2.8, obs: [{ n: 3, x1: 0.41, x2: 0.65, y: 1 }, { n: 7, x1: 0.33, x2: 0.48, y: -1 }] }, "w"));
+const cityAOpt = optA({ record: "the first material record for C201", recordShort: "C201, first row (Paper)", scoreName: "MoistureIndex", yName: "Rejected", score: 8, y: 1, w: 0.4, b: -0.1, eta: 0.2, labels: cityLab }, "w");
+const cityA = works(cityAOpt);
+const cityBOpt = optB({ scoreName: "MoistureIndex", values: cityRaw.slice(0, 8).map((r) => Number(r[11])), m1: 1, m2: 5 }, "w");
+const cityB = works(cityBOpt);
+const medAOpt = optA({ record: "Obs 1", recordShort: "Obs 1 (S501, Vaccine)", scoreName: "ThermalRiskScore", yName: "Spoiled", score: 8.2, y: 1, w: 0.4, b: -0.1, eta: 0.25, labels: medLab }, "w");
+const medA = works(medAOpt);
+const medCOpt = optC({ record: "Obs 1", x1Desc: "BatchWeight_kg / 1000", x2Desc: "ThermalRiskScore / 10", x1: 0.18, x2: 0.82, y: 1, w1: 0.2, w2: 0.5, bh: 0.1, w3: 0.7, bo: -0.1, eta: 0.5 }, "w");
+const medC = works(medCOpt);
+const medDOpt = optD({ x: medRaw.map((r) => Number(r[12])), y: medRaw.map((r) => Number(r[11])), xName: "ThermalRiskScore", yName: "BatchWeight_kg", x0: 5, obs: 1 }, "w");
+const medD = works(medDOpt);
+const medEOpt = optE({ rows: medRaw, yIdx: 13, yName: "Spoiled", features: [["DrugCategory", 10], ["FleetType", 8]] }, "w");
+const medE = works(medEOpt);
+const medFOpt = optF({ x1Desc: "BatchWeight_kg / 1000", x2Desc: "ThermalRiskScore / 10", pos: "Spoiled", neg: "Accepted", w: [1.2, 4.5], b: -2.8, obs: [{ n: 3, x1: 0.41, x2: 0.65, y: 1 }, { n: 7, x1: 0.33, x2: 0.48, y: -1 }] }, "w");
+const medF = works(medFOpt);
+const medBOpt = optB({ scoreName: "ThermalRiskScore", values: [8.2, 2.4, 6.5, 1.8, 7.6, 3.1, 4.8, 8.8], m1: 2.5, m2: 7.5 }, "w");
+/** The same method hints every paper's generated option shows for this part. */
+function hintOf(option: Q4Option, suffix: string) {
+  return option.parts.find((p) => p.id.endsWith(suffix))?.hint ?? [];
+}
 const join = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(". ");
 
 const logisticEq = {
@@ -206,11 +218,7 @@ function CityLogistic() {
         <Prompt>Complete five epochs. Show p, δ, the new w and the new b at each epoch.</Prompt>
         <Hint>
           <Bullet
-            items={[
-              "x, y, and η stay fixed. Feed each new w and b into the next epoch.",
-              "y is 1, so δ = p − 1 is negative and both parameters move up.",
-              "Write z = wx + b before the sigmoid. Keep six decimals, then report four.",
-            ]}
+            items={hintOf(cityAOpt, "-a-b")}
           />
         </Hint>
         <FormulaRun storageKey="cl-log-b" steps={epochSteps("cl", cityEpochs, 1, cityA)} />
@@ -261,11 +269,7 @@ function CityKMeans() {
         <Prompt>For each iteration, list the observation numbers assigned to each cluster and calculate both new centres. Show the first iteration in full.</Prompt>
         <Hint>
           <Bullet
-            items={[
-              "Observation 3 ties on iteration 1: both distances are 2, so it goes to cluster 1.",
-              "Means use the moisture values, not the observation numbers.",
-              "Once the membership list stops changing, later centres stay put. Still complete all five iterations.",
-            ]}
+            items={hintOf(cityBOpt, "-b-b")}
           />
         </Hint>
         <FormulaRun
@@ -382,6 +386,9 @@ function MedLogistic() {
       </Part>
       <Part id="med-a-b" label="(b) Epochs 2 to 5" marks="14">
         <Prompt>Complete Epochs 2 to 5 in a table showing updated w and b.</Prompt>
+        <Hint>
+          <Bullet items={hintOf(medAOpt, "-a-b")} />
+        </Hint>
         <FormulaRun storageKey="med-log-b" steps={epochSteps("med", medEpochs, 2, medA)} />
       </Part>
       <Part id="med-a-c" label="(c) Final class" marks="5">
@@ -408,6 +415,9 @@ function MedKMeans() {
       </Prompt>
       <Part id="med-b-a" label="(a) Iteration 1" marks="11">
         <Prompt>Complete Iteration 1 (distances, cluster assignments, and updated centres μ1, μ2).</Prompt>
+        <Hint>
+          <Bullet items={hintOf(medBOpt, "-b-b")} />
+        </Hint>
         <FormulaRun
           storageKey="med-km-a"
           steps={[...distanceSteps("medkm", 1, medIter1, "2.5", "7.5"), ...centreSteps("medkm", 1, "3.025", "7.775", medU1, medU2)]}
@@ -452,6 +462,9 @@ function MedNet() {
       </Prompt>
       <Part id="med-c-a" label="(a) Forward pass">
         <Prompt>Run the forward pass (zh, ah, zo, ŷ, J).</Prompt>
+        <Hint>
+          <Bullet items={hintOf(medCOpt, "-c-a")} />
+        </Hint>
         <FormulaRun
           storageKey="med-nn-a"
           steps={[
@@ -465,6 +478,9 @@ function MedNet() {
       </Part>
       <Part id="med-c-b" label="(b) Backpropagation">
         <Prompt>Compute δo, δh and update all weights and biases.</Prompt>
+        <Hint>
+          <Bullet items={hintOf(medCOpt, "-c-b")} />
+        </Hint>
         <FormulaRun
           storageKey="med-nn-b"
           steps={[
@@ -501,6 +517,9 @@ function MedOls() {
       </Prompt>
       <Part id="med-d-a" label="(a) Means and sums">
         <Prompt>Compute x̄, ȳ, Σ(xi − x̄)² and Σ(xi − x̄)(yi − ȳ).</Prompt>
+        <Hint>
+          <Bullet items={hintOf(medDOpt, "-d-a")} />
+        </Hint>
         <FormulaRun
           storageKey="med-ols-a"
           steps={[
@@ -544,6 +563,9 @@ function MedTree() {
       </Prompt>
       <Part id="med-e-a" label="(a) Parent impurity">
         <Prompt>Compute parent entropy H(S) and Gini G(S).</Prompt>
+        <Hint>
+          <Bullet items={hintOf(medEOpt, "-e-a")} />
+        </Hint>
         <FormulaRun
           storageKey="med-tree-a"
           steps={[
@@ -554,6 +576,9 @@ function MedTree() {
       </Part>
       <Part id="med-e-b" label="(b) Feature gains">
         <Prompt>Compute IG(S, A) and ΔG for DrugCategory, then for FleetType.</Prompt>
+        <Hint>
+          <Bullet items={hintOf(medEOpt, "-e-b")} />
+        </Hint>
         <FormulaRun
           storageKey="med-tree-b"
           steps={[
@@ -595,6 +620,9 @@ function MedSvm() {
       </Part>
       <Part id="med-f-b" label="(b) Scores and classes">
         <Prompt>Compute f(x) and the predicted class for Obs 3 and Obs 7.</Prompt>
+        <Hint>
+          <Bullet items={hintOf(medFOpt, "-f-b")} />
+        </Hint>
         <FormulaRun
           storageKey="med-svm-b"
           steps={[
