@@ -104,7 +104,6 @@ export function optA(P: AParams, pre: string): Q4Option {
   const zf = w * x + b;
   const pf = sig(zf);
   const cls = pf >= 0.5 ? 1 : 0;
-  const sign = y === 1 ? "negative, so w and b move up" : "positive, so w and b move down";
   const lab = P.labels;
   return {
     letter: "A",
@@ -120,7 +119,7 @@ export function optA(P: AParams, pre: string): Q4Option {
       ]),
       part(`${pre}-a-b`, "(b) Five epochs", 20, "Complete five epochs. Show p, δ, the new w and the new b at each epoch.", steps, [
         "x, y and η stay fixed. Feed each new w and b into the next epoch.",
-        `y = ${y}, so δ = p − ${y} is ${sign}.`,
+        "If y = 1, δ = p − 1 is negative and w and b move up. If y = 0, δ is positive and they move down.",
         "Write z = wx + b before the sigmoid. Check: z > 0 gives p > 0.5, z < 0 gives p < 0.5.",
         "Update w and b from the same old δ. Do not use the new w when you update b.",
       ]),
@@ -194,18 +193,17 @@ export function optB(P: BParams, pre: string): Q4Option {
     a = na;
     b = nb;
   }
-  const ties = xs.map((x, i) => (Math.abs(x - P.m1) === Math.abs(x - P.m2) ? i + 1 : 0)).filter(Boolean);
   const same = (p: number[], q: number[]) => p.join() === q.join();
   const changes = [2, 3, 4, 5].filter((it) => !same(hist[it - 1].c1, hist[it - 2].c1));
   const last = hist[4];
   const chg45 = !same(hist[4].c1, hist[3].c1);
   const hint = [
     "Label observations 1 to 8 so you never confuse an observation number with its value.",
-    `Watch the tie rule: ${ties.length ? `observation ${ties.join(", ")} ties on iteration 1 and goes to cluster 1.` : "check every distance pair for a tie."}`,
+    "Watch the tie rule: when both distances are equal, the observation goes to cluster 1.",
+    "Recompute every distance with the new centres at each iteration. An observation can change cluster.",
     "Means use the values, not the observation numbers.",
     "Once the membership stops changing, the centres stay put. Still complete all five iterations.",
   ];
-  if (changes.length) hint.splice(2, 0, `Recompute every distance with the new centres. Membership changes at iteration ${changes.join(", ")}.`);
   const vals = xs.map(g).join(", ");
   return {
     letter: "B",
@@ -292,7 +290,7 @@ export function optC(P: CParams, pre: string): Q4Option {
           step("bh", "bh ← bh − η·δh", N(bhn), `${g(bh)} − (${g(eta)})(${d(dH, 6)}) = ${fin(bhn)}`),
         ],
         [
-          `y = ${y}, so δo is ${y === 1 ? "negative and the weights move up" : "positive and the weights move down"}.`,
+          "If y = 1, δo is negative and the weights move up. If y = 0, δo is positive and they move down.",
           "Calculate δh with the old w3, before you update it.",
           "Every update is old value minus η × δ × (the input to that weight). For a bias the input is 1.",
         ],
