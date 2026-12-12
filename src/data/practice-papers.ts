@@ -1,4 +1,5 @@
 import type { PaperContent } from "@/components/exam/paper";
+import { HINT_Q1A, HINT_Q1B, HINT_Q1C, HINT_Q2_DEPS, HINT_Q2_ERD, HINT_Q2_NF, HINT_Q2_UNF, HINT_Q3A, HINT_Q3B, HINT_Q3C } from "./hints";
 import { careQ4, freshQ4 } from "./q4";
 
 const q4note =
@@ -37,13 +38,7 @@ export const freshPaper: PaperContent = {
       label: "(a) Four useful data items",
       marks: "12",
       prompt: "FreshCart wants to reduce returned products. Name four useful data items, including at least one item not in Table 1. For each, give its source and explain why it would help.",
-      hint: [
-        "Each item needs three parts: the data, where it comes from, and how it cuts returns.",
-        "In the table: the score whose high values sit next to Returned = 1. Here every product with TempExposure below 5 was kept.",
-        "In the table: a category plus a place. Product and store show which streams and sites fail.",
-        "External: outside temperature and traffic, joined on date and city.",
-        "Missing: the 0/1 flag does not say why the customer returned it. A return reason code does.",
-      ],
+      hint: HINT_Q1A,
       notes: "1. Data item, source, why it helps…",
       answer: [
         {
@@ -61,13 +56,7 @@ export const freshPaper: PaperContent = {
       label: "(b) Five SMART stages",
       marks: "8",
       prompt: "Briefly state what FreshCart would do at each of the five SMART stages for this aim.",
-      hint: [
-        "Strategy is business understanding: the goal, who is involved, and a number.",
-        "Measure is data understanding and preparation: which fields, plus range checks.",
-        "Analyse is modelling: a classifier for Returned, plus clustering or aggregation.",
-        "Report is evaluation: dashboards and a check against the target.",
-        "Transform is deployment: what changes in the daily job.",
-      ],
+      hint: HINT_Q1B,
       notes: "Strategy: …",
       answer: [
         {
@@ -86,7 +75,7 @@ export const freshPaper: PaperContent = {
       label: "(c) Ontology",
       marks: "5",
       prompt: "Name two classes and one relationship for a FreshCart ontology. Explain why the relationship is useful when combining data from different systems.",
-      hint: ["Two real-world nouns: Order and Store.", "A verb links them: an Order is fulfilledBy a Store.", "Value: the app stores S23, finance stores a store name, the weather feed uses the city. One relationship ties them to one Store idea."],
+      hint: HINT_Q1C,
       notes: "Class 1, class 2, relationship, why it helps…",
       answer: [
         "**Classes:** Order and Store. **Relationship:** fulfilledBy (an order is fulfilled by a store).",
@@ -100,13 +89,7 @@ export const freshPaper: PaperContent = {
       label: "(a) UNF and 1NF",
       marks: "7",
       prompt: "Write the order form in UNF with Products as a repeating group. Use Table 1 to show the corresponding 1NF relation and its key. Relation notation is sufficient. Business rules: Each order belongs to one store and uses one courier. Each store belongs to one city. An order can contain several products, but each product code appears at most once within an order. A product code identifies one product name. A courier ID identifies one courier type. Order IDs are unique across the system.",
-      hint: [
-        "Parent bucket: Order ID with the columns that repeat on both product rows (date, store, city, courier).",
-        "Child bucket: product code and name.",
-        "Measured on the pair: weight, TempExposure, Returned.",
-        "1NF key = Order ID + Product code, because a product appears at most once in an order.",
-        "Several products per order is why Products repeats. Order IDs being unique is why Order ID alone keys the parent.",
-      ],
+      hint: HINT_Q2_UNF,
       notes: "UNF(…) and 1NF(…)",
       answer: [
         "**UNF**",
@@ -120,11 +103,7 @@ export const freshPaper: PaperContent = {
       label: "(b) 2NF, 3NF and two dependencies",
       marks: "13",
       prompt: "Normalise the 1NF relation to 3NF. Show the 2NF stage, then list the final 3NF relations. Mark all primary and foreign keys. Briefly explain two dependencies that caused a split.",
-      hint: [
-        "Partial (1NF to 2NF): ProductName depends only on ProductCode; the order columns depend only on OrderID.",
-        "Transitive (2NF to 3NF): StoreName and CityID depend on StoreID; CityName on CityID; CourierType on CourierID.",
-        "ORDER is a reserved word in SQL, so call the table ORDERS.",
-      ],
+      hint: [...HINT_Q2_NF, ...HINT_Q2_DEPS],
       notes: "2NF, then 3NF, then the two dependencies…",
       answer: [
         "**2NF**",
@@ -140,7 +119,7 @@ export const freshPaper: PaperContent = {
       label: "(c) ERD",
       marks: "5",
       prompt: "Draw a simple ERD for your 3NF design. Show the relationships and their cardinalities.",
-      hint: ["One box per 3NF table.", "The primary key side is 1, the foreign key side is 0..* or 1..*.", "An order holds at least one product, so ORDERS to ORDER_ITEM is 1 to 1..*."],
+      hint: HINT_Q2_ERD,
       notes: "Each relationship and its cardinality…",
       answer: [
         {
@@ -179,13 +158,7 @@ export const freshPaper: PaperContent = {
       label: "(a) Pipeline",
       marks: "15",
       prompt: "Draw a pipeline from FreshCart's courier app records to a manager's report. Name a suitable tool or technology at four stages and give one reason for each choice.",
-      hint: [
-        "The stages are Capture, Ingest, Store, Compute and Use.",
-        "Ingest: Kafka takes scans from every courier in real time and can replay them.",
-        "Store: MinIO with Iceberg (or HDFS) for cheap scale plus reliable tables.",
-        "Compute: Spark joins returns to scans and weather, and builds the KPI or model.",
-        "Use: Superset (or Power BI) so a manager can slice returns by product and store.",
-      ],
+      hint: HINT_Q3A,
       notes: "Stage, tool and one reason each…",
       answer: [
         {
@@ -204,7 +177,7 @@ export const freshPaper: PaperContent = {
       label: "(b) Star schema",
       marks: "6",
       prompt: "For a data warehouse that reports returned weight by product and store, state the grain of one fact table, one measure and two dimensions.",
-      hint: ["Grain: the lowest row of Table 1, one product on one order.", "Measure: Weight_kg × Returned, which adds up.", "Dimensions: the two \"by\" nouns, with the city on the store dimension."],
+      hint: HINT_Q3B,
       notes: "Grain, measure, dimension 1, dimension 2…",
       answer: [
         "**Fact_OrderItem grain:** one row per product on an order (OrderID + ProductCode).",
@@ -217,7 +190,7 @@ export const freshPaper: PaperContent = {
       label: "(c) Quality and protection",
       marks: "4",
       prompt: "State one check for data quality and one measure to protect the data. Explain briefly why each is needed.",
-      hint: ["Quality: TempExposure 0 to 10, weight above 0, Returned in {0, 1}, known store and product codes.", "Protection: customer addresses are personal data. Encrypt, and use roles."],
+      hint: HINT_Q3C,
       notes: "Check and why. Protection and why.",
       answer: [
         "**Quality: range and key checks before load.** Reject TempExposure outside 0 to 10, non-positive weight, Returned outside {0, 1} and unknown codes. One typo would distort the return rate.",
@@ -240,12 +213,7 @@ export const carePaper: PaperContent = {
       label: "(a) Four useful data items",
       marks: "12",
       prompt: "CareLab wants to reduce invalid samples. Name four useful data items, including at least one item not in Table 1. For each, give its source and explain why it would help.",
-      hint: [
-        "Item 1, in the table: DelayScore. Every sample below 5 was valid.",
-        "Item 2, in the table: courier type with test name. Car runs and two tests stand out.",
-        "Item 3, external: outside temperature and traffic on the route.",
-        "Item 4, missing: the lab's rejection reason (clotted, haemolysed, leaked, too warm).",
-      ],
+      hint: HINT_Q1A,
       notes: "1. Data item, source, why it helps…",
       answer: [
         {
@@ -263,7 +231,7 @@ export const carePaper: PaperContent = {
       label: "(b) Five SMART stages",
       marks: "8",
       prompt: "Briefly state what CareLab would do at each of the five SMART stages for this aim.",
-      hint: ["Same five stages: Strategy, Measure, Analyse, Report, Transform.", "Swap the nouns: invalid samples, DelayScore, clinic, courier, test."],
+      hint: HINT_Q1B,
       notes: "Strategy: …",
       answer: [
         {
@@ -282,7 +250,7 @@ export const carePaper: PaperContent = {
       label: "(c) Ontology",
       marks: "5",
       prompt: "Name two classes and one relationship for a CareLab ontology. Explain why the relationship is useful when combining data from different systems.",
-      hint: ["Classes: Sample and Clinic.", "Relationship: collectedAt.", "Value: the courier app, the lab system and the clinic system name clinics differently."],
+      hint: HINT_Q1C,
       notes: "Class 1, class 2, relationship, why it helps…",
       answer: [
         "**Classes:** Sample and Clinic. **Relationship:** collectedAt (a sample is collected at a clinic).",
@@ -296,7 +264,7 @@ export const carePaper: PaperContent = {
       label: "(a) UNF and 1NF",
       marks: "7",
       prompt: "Write the visit form in UNF with Tests as a repeating group. Use Table 1 to show the corresponding 1NF relation and its key. Relation notation is sufficient. Business rules: Each visit belongs to one clinic and uses one courier. Each clinic belongs to one region. A visit can contain several tests, but each test code appears at most once within a visit. A test code identifies one test name. A courier ID identifies one courier type. Visit IDs are unique across the system.",
-      hint: ["Parent: VisitID with date, clinic, region and courier.", "Child: test code and name.", "Measured on the pair: volume, DelayScore, Invalid.", "1NF key = VisitID + TestCode, because a test appears at most once in a visit.", "Several tests per visit is why Tests repeats. Visit IDs being unique is why VisitID alone keys the parent."],
+      hint: HINT_Q2_UNF,
       notes: "UNF(…) and 1NF(…)",
       answer: [
         "**UNF**",
@@ -310,7 +278,7 @@ export const carePaper: PaperContent = {
       label: "(b) 2NF, 3NF and two dependencies",
       marks: "13",
       prompt: "Normalise the 1NF relation to 3NF. Show the 2NF stage, then list the final 3NF relations. Mark all primary and foreign keys. Briefly explain two dependencies that caused a split.",
-      hint: ["Partial: TestName depends only on TestCode.", "Transitive: ClinicName and RegionID depend on ClinicID; RegionName on RegionID; CourierType on CourierID."],
+      hint: [...HINT_Q2_NF, ...HINT_Q2_DEPS],
       notes: "2NF, then 3NF, then the two dependencies…",
       answer: [
         "**2NF**",
@@ -326,7 +294,7 @@ export const carePaper: PaperContent = {
       label: "(c) ERD",
       marks: "5",
       prompt: "Draw a simple ERD for your 3NF design. Show the relationships and their cardinalities.",
-      hint: ["Six boxes.", "A visit has at least one test, so VISIT to VISIT_TEST is 1 to 1..*."],
+      hint: HINT_Q2_ERD,
       notes: "Each relationship and its cardinality…",
       answer: [
         {
@@ -365,7 +333,7 @@ export const carePaper: PaperContent = {
       label: "(a) Pipeline",
       marks: "15",
       prompt: "Draw a pipeline from CareLab's courier records and lab results to a manager's report. Name a suitable tool or technology at four stages and give one reason for each choice.",
-      hint: ["Two sources this time: the courier app and the lab system. Both feed Ingest.", "Kafka, MinIO + Iceberg, Spark, Superset, with Airflow on top."],
+      hint: HINT_Q3A,
       notes: "Stage, tool and one reason each…",
       answer: [
         {
@@ -384,7 +352,7 @@ export const carePaper: PaperContent = {
       label: "(b) Star schema",
       marks: "6",
       prompt: "For a data warehouse that reports the number of invalid samples by test and clinic, state the grain of one fact table, one measure and two dimensions.",
-      hint: ["The question asks for a number of samples, not a weight.", "Invalid is 0 or 1, so summing it counts invalid samples."],
+      hint: HINT_Q3B,
       notes: "Grain, measure, dimension 1, dimension 2…",
       answer: [
         "**Fact_VisitTest grain:** one row per test tube in a visit (VisitID + TestCode).",
@@ -397,7 +365,7 @@ export const carePaper: PaperContent = {
       label: "(c) Quality and protection",
       marks: "4",
       prompt: "State one check for data quality and one measure to protect the data. Explain briefly why each is needed.",
-      hint: ["Quality: DelayScore 0 to 10, volume above 0, Invalid in {0, 1}, known clinic and test codes.", "Protection: samples link to patients, so this is health data."],
+      hint: HINT_Q3C,
       notes: "Check and why. Protection and why.",
       answer: [
         "**Quality: range and key checks before load.** Reject DelayScore outside 0 to 10, non-positive volume, Invalid outside {0, 1} and unknown codes. A wrong row would change the invalid rate.",
