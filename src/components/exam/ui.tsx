@@ -207,7 +207,7 @@ export function DatasetSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="flex max-h-[88vh] w-full max-w-5xl flex-col rounded-t-3xl border border-line bg-card shadow-xl"
+        className="flex h-dvh w-full flex-col bg-card shadow-xl lg:h-auto lg:max-h-[88vh] lg:max-w-6xl lg:rounded-t-3xl lg:border lg:border-line"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
@@ -216,51 +216,41 @@ export function DatasetSheet({
               {title}
             </h2>
             <p className="text-sm text-muted">{note}</p>
+            <p className="mt-1 text-xs font-semibold text-pine lg:hidden">Swipe sideways to see all columns.</p>
           </div>
-          <button type="button" className="flex size-11 items-center justify-center rounded-full bg-soft" onClick={onClose} aria-label="Close table">
+          <button type="button" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-soft" onClick={onClose} aria-label="Close table">
             <X className="size-5" />
           </button>
         </div>
-        <div className="overflow-auto px-3 py-3">
-          <div className="flex flex-col gap-2 md:hidden">
-            {rows.map((row, index) => (
-              <article key={index} className="rounded-xl border border-line bg-soft p-3">
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-pine">Row {index + 1}</p>
-                <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
-                  {columns.map((column) => (
-                    <div key={column.key}>
-                      <dt className="text-xs text-muted">{column.label}</dt>
-                      <dd className="text-sm font-semibold">{row[column.key]}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </article>
-            ))}
-          </div>
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[52rem] border-collapse text-left text-sm">
-              <thead>
-                <tr>
-                  {columns.map((column) => (
-                    <th key={column.key} className="sticky top-0 border-b border-line bg-soft px-2 py-2 font-semibold">
-                      {column.label}
-                    </th>
+        <div className="min-h-0 flex-1 overflow-auto overscroll-contain" data-table-scroll>
+          <table className="w-full min-w-[56rem] border-separate border-spacing-0 text-left text-sm">
+            <thead>
+              <tr>
+                {columns.map((column, i) => (
+                  <th
+                    key={column.key}
+                    className={`sticky top-0 border-b border-line bg-soft px-2 py-2 font-semibold ${i === 0 ? "left-0 z-20 border-r" : "z-10"}`}
+                  >
+                    {column.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, index) => (
+                <tr key={index}>
+                  {columns.map((column, i) => (
+                    <td
+                      key={column.key}
+                      className={`border-b border-line px-2 py-2 whitespace-nowrap ${i === 0 ? "sticky left-0 z-[5] border-r bg-card font-semibold" : index % 2 ? "" : "bg-paper/40"}`}
+                    >
+                      {row[column.key]}
+                    </td>
                   ))}
                 </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, index) => (
-                  <tr key={index} className="odd:bg-paper/40">
-                    {columns.map((column) => (
-                      <td key={column.key} className="border-b border-line px-2 py-2 whitespace-nowrap">
-                        {row[column.key]}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
