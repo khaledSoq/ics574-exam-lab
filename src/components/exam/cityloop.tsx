@@ -51,19 +51,19 @@ export function CityLoopExam() {
           <Reveal>
             <ol className="list-decimal space-y-2 pl-5">
               <li>
-                <strong>Strategy.</strong> Lower the rejected-material rate and wasted depot trips without slowing collections. Depot managers, crews, and facilities agree a target such as 20% less rejected weight next quarter.
+                <strong>Strategy.</strong> Cut rejected loads so fewer depot trips are wasted, without slowing collections. Stakeholders: depot managers, collection crews and facility managers. Success: 20% less rejected weight next quarter.
               </li>
               <li>
-                <strong>Measure.</strong> Keep moisture, material, weight, facility, vehicle, and date, plus rejection reasons and weather. Drop unused fields. Check that moisture is between 0 and 10.
+                <strong>Measure.</strong> Required: MoistureIndex (drives rejection and is recorded at pickup, before the depot), material (paper is rejected most), FacilityID (finds problem sites), weight (to measure rejected weight), Rejected (the outcome to learn from), depot rejection reason (says what to fix) and rainfall by zone and date (separates weather from poor storage). Excluded: vehicle ID and type (they do not affect whether a load is wet) and facility and zone names (the IDs are enough).
               </li>
               <li>
-                <strong>Analyse.</strong> Logistic regression predicts rejection from moisture and material. K-means (or simple rates) groups facilities into low- and high-moisture risk.
+                <strong>Analyse.</strong> Prediction and segmentation. The analysis will help us predict which collections will be rejected, and understand which facilities and materials cause most rejections.
               </li>
               <li>
-                <strong>Report.</strong> Dashboards of rejected weight and rejection rate by facility, material, and moisture band, with alerts, and a check of model accuracy against the target.
+                <strong>Report.</strong> Crews get a phone alert at pickup. Depot and facility managers get a weekly dashboard of rejected weight by facility and material. Success is judged by rejected weight against the target and by how often the alerts were right.
               </li>
               <li>
-                <strong>Transform.</strong> Warn the crew on the phone when moisture crosses the material limit, upgrade uncovered storage at weak sites, and rescore new collections every day.
+                <strong>Transform.</strong> Based on the analytics, the organisation will warn crews when moisture is too high and fix storage at high-risk facilities. Every collection is scored as it is logged and the dashboard updates weekly. Expected impact: 20% less rejected weight and fewer wasted trips.
               </li>
             </ol>
           </Reveal>

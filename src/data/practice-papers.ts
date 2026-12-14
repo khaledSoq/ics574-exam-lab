@@ -61,11 +61,11 @@ export const freshPaper: PaperContent = {
       answer: [
         {
           ol: [
-            "**Strategy.** Cut returned products (say returned weight by 20% next quarter) without slowing deliveries. Store managers, couriers and the customer team agree the target.",
-            "**Measure.** Keep TempExposure, product, weight, store, courier and date, plus return reasons and weather. Drop unused fields. Check TempExposure is between 0 and 10 and weight is positive.",
-            "**Analyse.** Logistic regression predicts the chance of a return from TempExposure and product. K-means groups stores or runs into low and high exposure bands.",
-            "**Report.** Dashboards of return rate and returned weight by product, store and exposure band, and a check that the model beats the current return rate.",
-            "**Transform.** The courier app warns when TempExposure passes the product limit, chilled items get cool bags at high-risk stores, and new orders are scored every day.",
+            "**Strategy.** Cut returned products without slowing deliveries. Stakeholders: store managers, couriers and the customer team. Success: 20% less returned weight next quarter.",
+            "**Measure.** Required: TempExposure (returns happen at 5 or more and it is recorded at hand-over, in time to act), product (chilled meat is returned most), StoreID and courier (find problem stores and runs), weight (to measure returned weight), Returned (the outcome to learn from), return reason (says what went wrong) and outside temperature and traffic by city and date (separate heat and delays from poor packing). Excluded: store and city names (the IDs are enough) and customer payment details (they do not affect returns and are sensitive).",
+            "**Analyse.** Prediction and segmentation. The analysis will help us predict which products will be returned, and understand which stores and products cause most returns.",
+            "**Report.** Couriers get an app alert at hand-over. Store managers get a weekly dashboard of returned weight by store and product. Success is judged by returned weight against the target and by how often the alerts were right.",
+            "**Transform.** Based on the analytics, the organisation will send chilled items in cool bags from high-risk stores and warn couriers before exposure gets too high. Every order is scored at hand-over and the dashboard updates weekly. Expected impact: 20% less returned weight and happier customers.",
           ],
         },
       ],
@@ -236,11 +236,11 @@ export const carePaper: PaperContent = {
       answer: [
         {
           ol: [
-            "**Strategy.** Halve the invalid-sample rate without longer courier runs. Clinic managers, couriers and the lab agree the target.",
-            "**Measure.** Keep DelayScore, test, volume, clinic, courier and date, plus lab reasons and weather. Check DelayScore is 0 to 10 and volume is positive.",
-            "**Analyse.** Logistic regression predicts the chance a sample is invalid from DelayScore and test. K-means groups runs into low and high delay bands.",
-            "**Report.** Dashboards of invalid rate by test, clinic and courier type, and a check of model accuracy against the target.",
-            "**Transform.** Re-route late runs, give cool boxes to car couriers, and score each run as it happens.",
+            "**Strategy.** Halve the invalid-sample rate without longer courier runs. Stakeholders: clinic managers, couriers and the laboratory. Success: invalid rate cut by 50% within six months.",
+            "**Measure.** Required: DelayScore (samples below 5 were all valid and it is recorded during the trip, in time to act), test name (some tests fail more), ClinicID and courier type (find problem clinics and transport), Invalid (the outcome to learn from), lab rejection reason (says what went wrong) and outside temperature and traffic by region and date (separate heat and jams from slow couriers). Excluded: clinic and region names (the IDs are enough) and patient names and diagnoses (not needed, and they are sensitive health data).",
+            "**Analyse.** Prediction and segmentation. The analysis will help us predict which samples will become invalid, and understand which clinics, tests and courier types cause most invalid samples.",
+            "**Report.** Couriers get an app alert when the delay is too high. Clinic and lab managers get a weekly dashboard of invalid rate by test, clinic and courier type. Success is judged by the invalid rate against the target and by how often the alerts were right.",
+            "**Transform.** Based on the analytics, the organisation will re-route late runs and give cool boxes to car couriers. Every run is scored as it happens and the dashboard updates weekly. Expected impact: half the invalid samples and fewer repeat visits for patients.",
           ],
         },
       ],

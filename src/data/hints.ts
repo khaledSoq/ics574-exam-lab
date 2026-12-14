@@ -13,11 +13,12 @@ export const HINT_Q1A = [
 ];
 
 export const HINT_Q1B = [
-  "Strategy: the goal, who is involved, and a target with a number.",
-  "Measure: the fields to collect, including the missing ones from (a), and the checks you will run.",
-  "Analyse: two course techniques, and what each one predicts or groups.",
-  "Report: the KPI broken down by the table's categories, and how you will judge the model.",
-  "Transform: what changes in the daily job.",
+  "First, in one line: the organisation, the problem, and the decision it wants to improve.",
+  "Strategy: the objective, the stakeholders, and what success looks like (a target with a number). Focus on outcomes, not data.",
+  "Measure (the most important step): list only the data you need and justify each item: does it help the decision, is it ready in time, is it reliable? Then name the data you exclude, and why.",
+  "Analyse: the type of analysis (prediction, segmentation or anomaly detection) and the insight: \"The analysis will help us predict/understand/detect…\". No algorithm or tool needed.",
+  "Report: who receives it, in what form (dashboard, alert or report), how fast, and how success is judged.",
+  "Transform: \"Based on the analytics, the organisation will…\", plus how often it runs and the expected impact.",
 ];
 
 export const HINT_Q1C = [
