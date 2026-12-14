@@ -39,11 +39,21 @@ export function MedChainExam() {
           <Notes storageKey="med-q1b" placeholder="Strategy: …" />
           <Reveal>
             <ol className="list-decimal space-y-2 pl-5">
-              <li><strong>Strategy.</strong> Cut cold-chain spoilage by about 25% and keep deliveries on time. Dispatch, fleet maintenance, and hub managers share one spoilage KPI.</li>
-              <li><strong>Measure.</strong> Collect thermal score, drug, hub, fleet, dock reasons, and weather or traffic. Drop junk fields and check missing sensors and legal ranges.</li>
-              <li><strong>Analyse.</strong> Logistic regression predicts spoilage from the thermal score and drug or fleet. K-means splits shipments into low- and high-risk bands.</li>
-              <li><strong>Report.</strong> Dashboards of spoiled weight and spoilage rate by hub, region, and drug, and a check of precision and recall.</li>
-              <li><strong>Transform.</strong> Alert the driver when the score is unsafe, service high-risk reefers, and retrain on new trips.</li>
+              <li>
+                <strong>Strategy.</strong> Cut cold-chain spoilage without slowing hospital deliveries. Stakeholders: dispatch, fleet maintenance, hub managers and receiving hospitals. Success: spoiled batch weight down 25% in six months.
+              </li>
+              <li>
+                <strong>Measure.</strong> Required: ThermalRiskScore (rises before a batch spoils and is read in transit, in time to act), drug category (some drugs are more sensitive), HubID and FleetID (find problem hubs and vans), batch weight (to measure spoiled weight), Spoiled (the outcome to learn from), dock spoilage reason (says what failed) and outside temperature by region and date (separates heat from equipment faults). Excluded: hub and region names (the IDs are enough) and hospital billing data (it does not affect spoilage).
+              </li>
+              <li>
+                <strong>Analyse.</strong> Prediction and anomaly detection. The analysis will help us predict which batches will spoil, and detect vans whose temperature readings are abnormal.
+              </li>
+              <li>
+                <strong>Report.</strong> Drivers get a live alert when the score is unsafe. Hub and fleet managers get a daily dashboard of spoiled weight by hub, drug and van. Success is judged by spoiled weight against the target and by how many spoiled batches were flagged in time.
+              </li>
+              <li>
+                <strong>Transform.</strong> Based on the analytics, the organisation will cool or re-route at-risk batches and service the worst vans. Scoring runs on every reading in transit and the dashboard updates daily. Expected impact: 25% less spoiled weight and fewer replacement deliveries.
+              </li>
             </ol>
           </Reveal>
         </Part>
